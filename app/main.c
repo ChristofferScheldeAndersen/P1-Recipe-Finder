@@ -1,16 +1,4 @@
-#include <stdio.h>
-
-int main(int argc, char **argv) {
-    char ingredienser [1000];
-    
-    printf("=== RECIPE FINDER ===\n");
-    printf("Skriv dine ingredienser: ");
-
-    scanf("%998[^\n]", ingredienser);
-
-    printf("Du har indtastet dette: %s\n", ingredienser);
-
-    return 0;
-
-    
-}
+/*This design c file tells the computer what it should do with each function*/
+#include <ncursesw/ncurses.h> /*Library for: windows, text, frames and keyboard buttons*/
+#include "design.h" /*Header file with our function declarations*/
+/*HUSK kompiler sådan: gcc navn.c -o navn.exe -lncursesw*/
