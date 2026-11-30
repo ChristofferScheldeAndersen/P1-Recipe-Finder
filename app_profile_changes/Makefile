@@ -1,5 +1,7 @@
-recipe_finder: main.c backend.c backend.h ui.c ui.h cJSON.c cJSON.h
-	gcc -std=c11 -Wall -Wextra main.c backend.c ui.c cJSON.c -o recipe_finder
+# Hjælpefilen i compat/ bruges kun på Mac. Andre systemer bygger som før.
+ifeq ($(shell uname),Darwin)
+MAC_FLAGS = -Icompat
+endif
 
-zaynab_app: zaynab.c backend.c backend.h ui_curses.c ui_curses.h ui.h cJSON.c cJSON.h
-	gcc -std=c11 -Wall -Wextra zaynab.c backend.c ui_curses.c cJSON.c -o zaynab_app -lncurses
+recipe_finder: main.c ncurses.c ncurses.h backend.c backend.h cJSON.c cJSON.h
+	gcc -std=c11 -Wall -Wextra $(MAC_FLAGS) main.c ncurses.c backend.c cJSON.c -o recipe_finder -lncurses -lm

@@ -25,6 +25,7 @@ typedef struct {
     cJSON *recipe;
     float score;
     StringList matching;
+    int total_ingredients;
 } RecipeResult;
 
 // String functions
@@ -32,6 +33,7 @@ int string_compare(const char *a, const char *b);
 int string_compare_n(const char *a, const char *b, size_t n);
 char *string_duplicate(const char *text);
 void string_add(StringList *list, const char *text);
+void string_remove(StringList *list, const char *text);
 void string_free(StringList list);
 int list_contains(StringList strings, const char *test_string);
 StringList string_copy(StringList original);
@@ -50,7 +52,8 @@ int compare_options(const void *a, const void *b);
 StringList recipe_options(cJSON *meals, const char *field);
 cJSON *filter_allowed_recipes(cJSON *all_recipes, UserPreferences preferences);
 void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences preferences, int number, RecipeResult best[]);
-
+void scale_recipe(cJSON *recipe, int your_portions);
+void round_amounts(double original, char *nr_string);
 // User profile functions
 void copy_text(char *to, const char *from, int size);
 void read_list(char *text, StringList *list);
@@ -59,5 +62,7 @@ void save_list(FILE *file, StringList list);
 void save_user(FILE *file, const User *u);
 int read_users(const char *filename, User users[], int max);
 void save_all_users(const char *filename, User users[], int count);
+void add_preselected(StringList *updated_list, char *lookup_string, StringList lookup_list);
+void build_matches_string(RecipeResult *best, int i, char *matches_string);
 
 #endif
