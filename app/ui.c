@@ -231,18 +231,3 @@ UserPreferences ui_choose_preferences(UserPreferences current, StringList catego
 }
 
 
-void ask(const char *question, char *answer, int size) {
-    printf("%s", question);
-    if (fgets(answer, size, stdin) == NULL) {
-        answer[0] = '\0';
-        return;
-    }
-    answer[strcspn(answer, "\n")] = '\0';
-}
-
-void create_user(User *u) {
-    do {
-        ask("Name: ", u->name, sizeof(u->name));
-    } while (u->name[0] == '\0');
-}
-

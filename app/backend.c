@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <math.h>
 #include "backend.h"
 
 // String functions
@@ -48,6 +49,28 @@ void string_add(StringList *list, const char *text) {
     // Add string and update string count.
     list->items[list->count] = string_duplicate(text);
     list->count++;
+}
+
+void string_remove(StringList *list, const char *text) {
+    for (int i = 0; i < list->count; i++) {
+        if (string_compare(list->items[i], text) == 0) {
+
+            free(list->items[i]);
+
+            for (int j = i; j < list->count - 1; j++) {
+                list->items[j] = list->items[j + 1];
+            }
+
+            list->count--;
+
+            if (list->count == 0) {
+                free(list->items);
+                list->items = NULL;
+            }
+
+            return;
+        }
+    }
 }
 
 void string_free(StringList list) {
@@ -170,19 +193,26 @@ int suggest_ingredient(const char *ingredient, const char *lookup) {
 
 // Cjson functions
 
-cJSON *load_recipes(const char *filename) {
-    /*
-    Reads our JSON file and returns its contents as a cJSON object.
-    Assumes the file exists, is readable and contains valid JSON.
-    */
 
+cJSON *load_recipes(const char *filename) {
     FILE *file = fopen(filename, "rb");
+
+    if (file == NULL) {
+        printf("Could not open recipe file.\n");
+        return NULL;
+    }
 
     fseek(file, 0, SEEK_END);
     long size = ftell(file);
     rewind(file);
 
     char *text = malloc(size + 1);
+
+    if (text == NULL) {
+        fclose(file);
+        return NULL;
+    }
+
     fread(text, 1, size, file);
     text[size] = '\0';
 
@@ -261,6 +291,7 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
         best[i].recipe = NULL;
         best[i].score = -1;
         best[i].matching = (StringList){0};
+        best[i].total_ingredients = 0;
     }
 
     // Loop through each recipe of our json file
@@ -271,6 +302,7 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
 
         // For each recipe, loop through all ingredients chosen by the user adding matches to our "matches" stringlist.
         cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
+        int total_ingredients = cJSON_GetArraySize(ingredients);
         for (int i = 0; i < chosen.count; i++) {
             cJSON *ingredient;
             cJSON_ArrayForEach(ingredient, ingredients) {
@@ -281,7 +313,9 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
                 }
             }
         }
-
+                if (matches.count == 0) {
+                     string_free(matches);
+                     continue; }
         // Check for prefferences
         int is_favorite_category = 0;
         if (preferences.favorite_categories.count > 0){
@@ -314,29 +348,68 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
             score += 0.1;
         }
 
-        // Insert the recipe into the top-N list
+
         int i;
         for (i = 0; i < number; i++) {
-            if (score > best[i].score) {
+
+            if (matches.count > best[i].matching.count) {
                 break;
             }
-        }
+            if (matches.count == best[i].matching.count &&
+                score > best[i].score) {
+                break;  } 
+            }
+                if (i == number) {
+                    string_free(matches);
+                    continue;
+                }
 
-        if (i == number) {
-            string_free(matches);
-            continue;
-        }
+                string_free(best[number - 1].matching);
 
-        string_free(best[number - 1].matching);
+                for (int j = number - 1; j > i; j--) {
+                    best[j] = best[j - 1];
+                }
 
-        for (int j = number - 1; j > i; j--) {
-            best[j] = best[j - 1];
-        }
+        best[i] = (RecipeResult){
+            recipe,
+            score,
+            matches,
+            total_ingredients
+        };
 
-        best[i] = (RecipeResult){recipe, score, matches};
     }
 }
 
+
+void add_preselected(StringList *updated_list, char *lookup_string, StringList lookup_list){
+    for (int i = 0; i < lookup_list.count; i++){
+        int suggest_ingredient = (
+            word_count(lookup_list.items[i]) == word_count(lookup_string) && 
+            string_compare_n(lookup_list.items[i], lookup_string, strlen(lookup_string)) == 0
+        );
+        if (suggest_ingredient){
+            string_add(updated_list, lookup_list.items[i]);
+        }
+    }
+}
+
+void build_matches_string(RecipeResult *best, int i, char *matches_string){
+    int index = 0;
+    for (int j = 0; j < best[i].matching.count; j++){
+        char *matching_ingredient = best[i].matching.items[j];
+        for (size_t k = 0; k < strlen(matching_ingredient); k++){
+            matches_string[index] = matching_ingredient[k];
+            index++;
+        }
+        if (j < best[i].matching.count - 1){
+            matches_string[index] = ',';
+            index++;
+            matches_string[index] = ' ';
+            index++;
+        }
+    }
+    matches_string[index] = '\0';
+}
 
 
 
@@ -424,3 +497,40 @@ void save_all_users(const char *filename, User users[], int count) {
     fclose(file);
 }
 
+
+// Recipe selection functions
+
+void scale_recipe(cJSON *recipe, int your_portions) {
+    cJSON *portions = cJSON_GetObjectItem(recipe, "portions");
+    cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
+    double scaling_factor = (double)your_portions / portions->valuedouble;
+    cJSON *ingredient;
+
+    cJSON_ArrayForEach(ingredient, ingredients) {
+        cJSON *amount = cJSON_GetObjectItem(ingredient, "amount");
+        if (cJSON_IsNumber(amount)) {
+            cJSON_SetNumberValue(amount, amount->valuedouble * scaling_factor);
+        }
+    }
+
+    cJSON_SetNumberValue(portions, your_portions);
+}
+
+void round_amounts(double original, char *nr_string){
+    if (original >= 100){
+        int divisions = 0;
+        while (original > 100){
+            original /= 10;
+            divisions++;
+        }
+        original = round(original);
+        original *= pow(10, divisions);
+        sprintf(nr_string, "%.0f", original);
+    }
+    else if (original >= 10 || original == (int)original){
+        sprintf(nr_string, "%.0f", original);
+    }
+    else{
+        sprintf(nr_string, "%.1f", original);
+    }
+}
