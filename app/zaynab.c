@@ -2,8 +2,9 @@
 #include <ncurses/ncurses.h>
 #include "backend.h"
 #include "cJSON.h"
+#include "pdf_generator.h"
 
-/*Kompiler sådan: gcc zaynab.c backend.c cJSON.c -o zaynab.exe -lncursesw*/
+/*Kompiler sådan: gcc zaynab.c backend.c cJSON.c pdf_generator.c -o zaynab.exe -lncursesw -lhpdf*/
 
 // struct for showing for example a "(number)" to the right of currently selected item
 struct Display {
@@ -377,8 +378,6 @@ else if (menu_key_pressed == '\n' && selected == 3) {
     cJSON_Delete(recipe_data);
     endwin();
     return 0;
-
-    return 0;
 }
 
 
@@ -451,14 +450,31 @@ void show_recipe(WINDOW *action, cJSON *recipe) {
             instructions->valuestring);
     }
 
-    mvwprintw(action, getmaxy(action) - 2, 3,
-              "Press ESC to return");
+    // New code for the PDF export feature 
+    mvwprintw(action,getmaxy(action) - 2, 3, "Press P to export to PDF or ESC to return");
 
     wrefresh(action);
 
     int key;
 
-    while ((key = wgetch(action)) != 27) {
+    //New feature: Export to PDF
+    while ((key = wgetch(action)) !=27){
+
+        if (key == 'p' || key == 'P') {
+            int success = export_recipe_pdf(recipe);
+            int status_row = getmaxy(action) - 3;
+
+            //Clear the previous status message
+            mvwprintw(action, status_row, 3, "%*s", getmaxx(action) - 6, " ");
+
+            if (success) {
+                mvwprintw(action, status_row, 3, "Recipe exported to recipe.pdf successfully.");
+            } else {
+                mvwprintw(action, status_row, 3, "Failed to export recipe to PDF.");
+            }
+
+            wrefresh(action);
+        }
     }
 
     werase(action);
