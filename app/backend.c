@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <math.h>
 #include "backend.h"
 
 // String functions
@@ -498,4 +499,42 @@ void save_all_users(const char *filename, User users[], int count) {
         save_user(file, &users[i]);
     }
     fclose(file);
+}
+
+
+// Recipe selection functions
+
+void scale_recipe(cJSON *recipe, int your_portions) {
+    cJSON *portions = cJSON_GetObjectItem(recipe, "portions");
+    cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
+    double scaling_factor = (double)your_portions / portions->valuedouble;
+    cJSON *ingredient;
+
+    cJSON_ArrayForEach(ingredient, ingredients) {
+        cJSON *amount = cJSON_GetObjectItem(ingredient, "amount");
+        if (cJSON_IsNumber(amount)) {
+            cJSON_SetNumberValue(amount, amount->valuedouble * scaling_factor);
+        }
+    }
+
+    cJSON_SetNumberValue(portions, your_portions);
+}
+
+void round_amounts(double original, char *nr_string){
+    if (original < 10){
+        sprintf(nr_string, "%.1f", original);
+    }
+    else if (original >= 10 && original < 100) {
+        sprintf(nr_string, "%.0f", original);
+    }
+    else{
+        int divisions = 0;
+        while (original > 100){
+            original /= 10;
+            divisions++;
+        }
+        original = round(original);
+        original *= pow(10, divisions);
+        sprintf(nr_string, "%.0f", original);
+    }
 }

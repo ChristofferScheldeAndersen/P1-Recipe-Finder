@@ -52,7 +52,8 @@ int compare_options(const void *a, const void *b);
 StringList recipe_options(cJSON *meals, const char *field);
 cJSON *filter_allowed_recipes(cJSON *all_recipes, UserPreferences preferences);
 void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences preferences, int number, RecipeResult best[]);
-
+void scale_recipe(cJSON *recipe, int your_portions);
+void round_amounts(double original, char *nr_string);
 // User profile functions
 void copy_text(char *to, const char *from, int size);
 void read_list(char *text, StringList *list);

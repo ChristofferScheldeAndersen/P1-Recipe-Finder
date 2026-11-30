@@ -1,4 +1,37 @@
-/*This design c file tells the computer what it should do with each function*/
-#include <ncursesw/ncurses.h> /*Library for: windows, text, frames and keyboard buttons*/
-#include "design.h" /*Header file with our function declarations*/
-/*HUSK kompiler sådan: gcc navn.c -o navn.exe -lncursesw*/
+#include "ncurses.h"
+
+int main(void) {
+
+    initialize_ncurses();
+    initialize_colors();
+    show_welcome_screen();
+
+    Windows windows;
+    create_windows(&windows);
+
+    cJSON *root = load_recipes("recipes.Json");
+
+if (root == NULL) {
+    cleanup_ncurses(windows);
+    return 1;
+}
+
+cJSON *meals = cJSON_GetObjectItem(root, "meals");
+
+if (!cJSON_IsArray(meals)) {
+    cJSON_Delete(root);
+    cleanup_ncurses(windows);
+    return 1;
+}
+
+    if (meals == NULL) {
+        cleanup_ncurses(windows);
+        return 1;
+    }
+run_menu(windows, meals);
+
+cJSON_Delete(root);
+cleanup_ncurses(windows);
+
+    return 0;
+}

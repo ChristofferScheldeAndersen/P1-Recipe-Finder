@@ -1,7 +1,10 @@
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "backend.h"
 #include "ncurses.h"
+#include "cJSON.h"
 
 /*Definerer værdien for konstanterne  i stedet for at skrive tallet hver gang*/
 #define ESC 27
@@ -49,40 +52,64 @@ void initialize_colors(void)
 
 
 /* Viser velkomstskærmen og venter på SPACE. */
+
 void show_welcome_screen(void)
 {
+    const char *title = "[ MEAL PLANNING PROGRAM ]";
     const char *welcome = "Welcome to our meal planning program";
     const char *prompt = "Press SPACE to show menu";
 
-    int middle = LINES / 2 - 2;
+    int height = LINES - 3;
+    int width = COLS - 4;
+    int start_y = 2;
+    int start_x = 2;
+
+    WINDOW *welcome_win = newwin(height, width, start_y, start_x);
+
+    if (welcome_win == NULL) {
+        return;
+    }
+
+    wbkgd(welcome_win, COLOR_PAIR(1));
+
+    int middle = height / 2 - 2;
+    int welcome_x = (width - strlen(welcome)) / 2;
+    int title_x = (width - strlen(title)) / 2;
+    int prompt_x = (width - strlen(prompt)) / 2;
 
     for (int i = 1; i <= middle; i++) {
 
-        clear();
-        box(stdscr, 0, 0);
+        werase(welcome_win);
+        box(welcome_win, 0, 0);
 
-        mvprintw(i, (COLS - (int)strlen(welcome)) / 2,
-                 "%s", welcome);
+        mvwprintw(welcome_win, 0, title_x, "%s", title);
+        mvwprintw(welcome_win, i, welcome_x, "%s", welcome);
 
-        refresh();
+        wrefresh(welcome_win);
         napms(60);
     }
 
-    attron(COLOR_PAIR(3));
+    napms(500);
 
-    mvprintw(middle + 2, (COLS - (int)strlen(prompt)) / 2,
-             "%s", prompt);
+    wattron(welcome_win, COLOR_PAIR(3));
 
-    attroff(COLOR_PAIR(3));
+    mvwprintw(welcome_win, middle + 2, prompt_x, "%s", prompt);
 
-    refresh();
+    wattroff(welcome_win, COLOR_PAIR(3));
 
-    while (getch() != ' ') {
+    wrefresh(welcome_win);
+
+    int key;
+
+    while ((key = wgetch(welcome_win)) != ' ') {
     }
+
+    delwin(welcome_win);
 
     clear();
     refresh();
 }
+
 
 
 /* Opretter programmets tre vinduer. */
@@ -156,6 +183,7 @@ void print_line(WINDOW *window, int row, int col,
         mvwaddnstr(window, row, col, text, space);
     }
 }
+
 
 
 /* Viser en besked og venter på brugerens tastetryk. */
@@ -687,7 +715,13 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                      key == KEY_ENTER ||
                      key == KEY_RIGHT) {
 
-                show_recipe(action, best[selected].recipe);
+                cJSON *recipe_copy =
+                    cJSON_Duplicate(best[selected].recipe, 1);
+
+                if (recipe_copy != NULL) {
+                    show_recipe(action, recipe_copy);
+                    cJSON_Delete(recipe_copy);
+                }
             }
 
             else if (key == ESC || key == KEY_LEFT) {
@@ -764,10 +798,29 @@ void print_recipe_text(WINDOW *action, const char *text,
 
 
 /* Viser opskriftens navn, ingredienser og instruktioner. */
+
 void show_recipe(WINDOW *action, cJSON *recipe)
 {
-    int offset = 0;
+    // Henter opskriftens anbefalede antal portioner
+    cJSON *portions = cJSON_GetObjectItem(recipe, "portions");
 
+    int recommended_portion_size = 1;
+
+    if (cJSON_IsNumber(portions) && portions->valueint > 0) {
+        recommended_portion_size = portions->valueint;
+    }
+
+    int your_portions = recommended_portion_size;
+    int selected_control = 0;
+
+    char portion_input[12];
+    snprintf(portion_input, sizeof(portion_input),
+             "%d", your_portions);
+
+    int input_length = strlen(portion_input);
+    int replace_input = 1;
+
+    // Henter opskriftens oplysninger
     cJSON *name =
         cJSON_GetObjectItem(recipe, "name");
 
@@ -777,11 +830,45 @@ void show_recipe(WINDOW *action, cJSON *recipe)
     cJSON *instructions =
         cJSON_GetObjectItem(recipe, "instructions");
 
+    int offset = 0;
+
     while (1) {
 
-        int row = 1;
+        int row = 4;
 
         draw_window(action, "[ RECIPE ]");
+
+        int width = getmaxx(action);
+
+        // Viser anbefalet antal portioner
+        mvwprintw(action, 1, 15,
+                  "[ RECOMMENDED PORTIONS: %d ]",
+                  recommended_portion_size);
+
+        // Viser brugerens valgte antal portioner
+        if (selected_control == 0) {
+            wattron(action, A_REVERSE | A_BLINK);
+        }
+
+        mvwprintw(action, 2, 3,
+                  "[ YOUR PORTIONS: %-3s ]",
+                  portion_input);
+
+        if (selected_control == 0) {
+            wattroff(action, A_REVERSE | A_BLINK);
+        }
+
+        // Viser print recipe-kontrollen
+        if (selected_control == 1) {
+            wattron(action, A_REVERSE | A_BLINK);
+        }
+
+        mvwprintw(action, 2, width - 18,
+                  "[ PRINT RECIPE ]");
+
+        if (selected_control == 1) {
+            wattroff(action, A_REVERSE | A_BLINK);
+        }
 
         // Viser opskriftens navn
         if (cJSON_IsString(name)) {
@@ -792,6 +879,7 @@ void show_recipe(WINDOW *action, cJSON *recipe)
 
         row++;
 
+        // Viser ingrediensoverskriften
         print_recipe_text(action, "INGREDIENTS:",
                           &row, offset);
 
@@ -815,13 +903,17 @@ void show_recipe(WINDOW *action, cJSON *recipe)
                 continue;
             }
 
+            char amount_string[50];
+
             // Ingrediens med mængde og enhed
             if (cJSON_IsNumber(amount) &&
                 cJSON_IsString(unit)) {
 
+                round_amounts(amount->valuedouble, amount_string);
+
                 snprintf(line, sizeof(line),
-                         "- %g %s %s",
-                         amount->valuedouble,
+                         "- %s %s %s",
+                         amount_string,
                          unit->valuestring,
                          ingredient_name->valuestring);
             }
@@ -829,9 +921,11 @@ void show_recipe(WINDOW *action, cJSON *recipe)
             // Ingrediens med mængde, men uden enhed
             else if (cJSON_IsNumber(amount)) {
 
+                round_amounts(amount->valuedouble, amount_string);
+
                 snprintf(line, sizeof(line),
-                         "- %g %s",
-                         amount->valuedouble,
+                         "- %s %s",
+                         amount_string,
                          ingredient_name->valuestring);
             }
 
@@ -868,32 +962,106 @@ void show_recipe(WINDOW *action, cJSON *recipe)
                               &row, offset);
         }
 
-        print_line(action, getmaxy(action) - 2, 3,
-                   "UP/DOWN: Scroll | ESC: Back");
+        // Viser hjælp til navigation nederst
+        if (selected_control == 0) {
+
+            print_line(action, getmaxy(action) - 2, 3,
+                       "TYPE PORTIONS | ENTER: Apply | ESC: Return");
+
+            curs_set(1);
+            wmove(action, 2, 19 + input_length);
+
+        } else {
+
+            print_line(action, getmaxy(action) - 2, 3,
+                       "UP/DOWN: Scroll | ESC: Back to Portions");
+
+            curs_set(0);
+        }
 
         wrefresh(action);
 
         int key = wgetch(action);
 
-        // Tilbage til opskriftslisten
-        if (key == ESC || key == KEY_LEFT) {
+        // Brugeren redigerer antal portioner
+        if (selected_control == 0) {
 
-            return;
-        }
+            if (key >= '0' && key <= '9') {
 
-        // Scroll op
-        if (key == KEY_UP && offset > 0) {
+                if (replace_input) {
+                    input_length = 0;
+                    portion_input[0] = '\0';
+                    replace_input = 0;
+                }
 
-            offset--;
-        }
+                if (input_length < 2) {
+                    portion_input[input_length] = key;
+                    input_length++;
+                    portion_input[input_length] = '\0';
+                }
 
-        // Scroll ned
-        if (key == KEY_DOWN &&
-            row - offset > getmaxy(action) - 2) {
+            } else if (key == KEY_BACKSPACE || key == 127 || key == 8) {
 
-            offset++;
+                replace_input = 0;
+
+                if (input_length > 0) {
+                    input_length--;
+                    portion_input[input_length] = '\0';
+                }
+
+            } else if (key == '\n' || key == KEY_ENTER) {
+
+                if (input_length > 0) {
+
+                    your_portions = atoi(portion_input);
+
+                    if (your_portions < 1) {
+                        your_portions = 1;
+                    }
+
+                    scale_recipe(recipe, your_portions);
+                }
+
+                snprintf(portion_input, sizeof(portion_input),
+                         "%d", your_portions);
+
+                input_length = strlen(portion_input);
+                replace_input = 1;
+                selected_control = 1;
+
+            } else if (key == ESC) {
+                break;
+            }
+
+        } else {
+
+            if (key == KEY_UP && offset > 0) {
+                offset--;
+            }
+
+            else if (key == KEY_DOWN &&
+                     row - offset > getmaxy(action) - 2) {
+                offset++;
+            }
+
+            else if (key == ESC || key == KEY_LEFT) {
+
+                selected_control = 0;
+
+                snprintf(portion_input, sizeof(portion_input),
+                         "%d", your_portions);
+
+                input_length = strlen(portion_input);
+                replace_input = 1;
+            }
         }
     }
+
+    // Nulstiller cursor efter portionsvælgeren
+    curs_set(0);
+    werase(action);
+    box(action, 0, 0);
+    wrefresh(action);
 }
 
 
