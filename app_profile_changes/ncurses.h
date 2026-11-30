@@ -46,7 +46,14 @@ void display_options(WINDOW *action, const char *title, StringList options, Stri
 void select_options(WINDOW *action, const char *title, StringList options, StringList *chosen);
 void input_allergies(WINDOW *action, StringList *chosen);
 int create_user(WINDOW *action, User *user, StringList categories, StringList areas);
-void user_profile(WINDOW *action, StringList categories, StringList areas, User users[], int *user_count, User **selected_user, UserPreferences *preferences, int *profile_activated);
+void user_profile(WINDOW *action, StringList categories, StringList areas, User users[], int *user_count, User **selected_user, UserPreferences *preferences, int *profile_activated, int *preferences_activated);
 void draw_profile_status(Windows windows, int selected, User *selected_user, int profile_activated);
+void draw_preferences_status(Windows windows, int selected, int preferences_activated);
+
+// Redigering af brugerprofil
+int profile_options(WINDOW *action, const char *name);
+int edit_list(WINDOW *action, const char *title, StringList options, StringList *chosen, int search, int has_next, const char *save_label);
+int edit_allergy_search(WINDOW *action, StringList *chosen, const char *save_label);
+int edit_user(WINDOW *action, User *user, StringList categories, StringList areas, const char *save_label);
 
 #endif
