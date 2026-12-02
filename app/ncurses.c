@@ -4,6 +4,7 @@
 #include <string.h>
 #include "backend.h"
 #include "ncurses.h"
+#include "pdf_generator.h"
 #include "cJSON.h"
 
 /*Definerer værdien for konstanterne  i stedet for at skrive tallet hver gang*/
@@ -880,8 +881,8 @@ void show_recipe(WINDOW *action, cJSON *recipe)
             wattron(action, A_REVERSE | A_BLINK);
         }
 
-        mvwprintw(action, 2, width - 18,
-                  "[ PRINT RECIPE ]");
+        mvwprintw(action, 2, width - 35,
+                  "[ PRESS P TO PRINT RECIPE ]");
 
         if (selected_control == 1) {
             wattroff(action, A_REVERSE | A_BLINK);
@@ -983,7 +984,7 @@ void show_recipe(WINDOW *action, cJSON *recipe)
         if (selected_control == 0) {
 
             print_line(action, getmaxy(action) - 2, 3,
-                       "TYPE PORTIONS | ENTER: Apply | ESC: Return");
+                       "P: Save PDF | TYPE PORTIONS | ENTER: Apply | ESC: Return");
 
             curs_set(1);
             wmove(action, 2, 19 + input_length);
@@ -991,7 +992,7 @@ void show_recipe(WINDOW *action, cJSON *recipe)
         } else {
 
             print_line(action, getmaxy(action) - 2, 3,
-                       "UP/DOWN: Scroll | ESC: Back to Portions");
+                       "P: Save PDF | UP/DOWN: Scroll | ESC: Back to Portions");
 
             curs_set(0);
         }
@@ -999,6 +1000,15 @@ void show_recipe(WINDOW *action, cJSON *recipe)
         wrefresh(action);
 
         int key = wgetch(action);
+
+        if (key == 'p' || key == 'P') {
+            if (export_recipe_pdf(recipe)) {
+                show_message(action, "Recipe exported to recipe.pdf successfully.");
+            } else {
+                show_message(action, "Failed create recipe.pdf.");
+            }
+            continue;
+        }
 
         // Brugeren redigerer antal portioner
         if (selected_control == 0) {
