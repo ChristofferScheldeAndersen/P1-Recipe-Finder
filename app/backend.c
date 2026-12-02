@@ -320,23 +320,19 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
         int is_favorite_category = 0;
         if (preferences.favorite_categories.count > 0){
             cJSON *category_item = cJSON_GetObjectItem(recipe, "category");
-            if (!cJSON_IsString(category_item)) {
-                string_free(matches);
-                continue;
+            if (cJSON_IsString(category_item)) {
+                char *category = category_item->valuestring;
+                is_favorite_category = list_contains(preferences.favorite_categories, category);
             }
-            char *category = category_item->valuestring;
-            is_favorite_category = list_contains(preferences.favorite_categories, category);
         }
 
         int is_favorite_area = 0;
         if (preferences.favorite_areas.count > 0){
             cJSON *area_item = cJSON_GetObjectItem(recipe, "area");
-            if (!cJSON_IsString(area_item)) {
-                string_free(matches);
-                continue;
+            if (cJSON_IsString(area_item)) {
+                char *area = area_item->valuestring;
+                is_favorite_area = list_contains(preferences.favorite_areas, area);
             }
-            char *area = area_item->valuestring;
-            is_favorite_area = list_contains(preferences.favorite_areas, area);
         }
 
         // Calculate the total score
