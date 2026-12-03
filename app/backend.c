@@ -182,15 +182,6 @@ StringList search_ingredients(const char *lookup_string) {
     return matches;
 }
 
-int suggest_ingredient(const char *ingredient, const char *lookup) {
-    /*
-    Return 1 if wordcount of ingredient matches that of the lookup string and lookupstring is a substring of the full string.
-    */
-
-    return word_count(ingredient) == word_count(lookup) && string_compare_n(ingredient, lookup, strlen(lookup)) == 0;
-}
-
-
 // Cjson functions
 
 
@@ -242,137 +233,137 @@ StringList recipe_options(cJSON *meals, const char *field) {
     return options;
 }
 
-cJSON *filter_allowed_recipes(cJSON *all_recipes, UserPreferences preferences){
-    /*
-    Takes as input a cJSON recipes object and user preferences for allowed categories and allergies.
-    Returns a cJSON recipes object with all recipes that does not violate these limitations.
-    */
-    cJSON *allowed_recipes = cJSON_CreateArray();
+/*
+Takes as input a cJSON recipes object and user preferences for allowed categories and allergies.
+Returns a cJSON recipes object with all recipes that does not violate these limitations.
+*/
+/*
+Checks whether a recipe complies with the user's allowed
+categories and allergies.
 
-    for(int i = 0; i < cJSON_GetArraySize(all_recipes); i++){
-        cJSON *recipe = cJSON_GetArrayItem(all_recipes, i);
+Used to exclude unsuitable recipes before calculating their score.
+Returns 1 if the recipe is allowed and 0 otherwise.
+*/
+int recipe_is_allowed(cJSON *recipe, UserPreferences preferences){
 
-        if (preferences.allowed_categories.count > 0){
-            cJSON *category_item = cJSON_GetObjectItem(recipe, "category");
-            if (!cJSON_IsString(category_item) || !list_contains(preferences.allowed_categories, category_item->valuestring)) {
-                continue;
-            }
+    if (preferences.allowed_categories.count > 0){
+        cJSON *category = cJSON_GetObjectItem(recipe, "category");
+
+        if (!cJSON_IsString(category) ||
+            !list_contains(preferences.allowed_categories, category->valuestring)){
+            return 0;
         }
-
-        int passes_allergy_test = 1;
-        cJSON *ingredients_object = cJSON_GetObjectItem(recipe, "ingredients");
-        for(int j = 0; j < cJSON_GetArraySize(ingredients_object); j++){
-            cJSON *ingredient_object = cJSON_GetArrayItem(ingredients_object, j);
-            char *ingredient = cJSON_GetObjectItem(ingredient_object, "name")->valuestring;
-            if (list_contains(preferences.allergies, ingredient)){
-                passes_allergy_test = 0;
-                break;
-            }
-        }
-        if (!passes_allergy_test) {
-            continue;
-        }
-
-        cJSON_AddItemToArray(allowed_recipes, cJSON_Duplicate(recipe, 1));
     }
-    return allowed_recipes;
+
+    cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
+    cJSON *ingredient;
+
+    cJSON_ArrayForEach(ingredient, ingredients){
+        char *name = cJSON_GetObjectItem(ingredient, "name")->valuestring;
+
+        if (list_contains(preferences.allergies, name)){
+            return 0;
+        }
+    }
+
+    return 1;
 }
 
+/*
+Returns a StringList containing the ingredients that the
+user has selected and that are present in the recipe.
+
+Used to calculate the recipe score and display matching
+ingredients to the user.
+*/
+static StringList find_matching_ingredients(cJSON *recipe, StringList chosen){
+    StringList matches = {0};
+    cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
+    cJSON *ingredient;
+
+    cJSON_ArrayForEach(ingredient, ingredients){
+        cJSON *name = cJSON_GetObjectItem(ingredient, "name");
+
+        if (cJSON_IsString(name) && list_contains(chosen, name->valuestring)){
+            string_add(&matches, name->valuestring);
+        }
+    }
+
+    return matches;
+}
+
+/*
+Calculates a recipe's score based on matching ingredients
+and the user's favorite categories and areas.
+
+Used to rank recipes according to the user's preferences.
+*/
+static float calculate_recipe_score(cJSON *recipe, StringList matches, UserPreferences preferences){
+    float score = matches.count;
+
+    cJSON *category = cJSON_GetObjectItem(recipe, "category");
+    cJSON *area = cJSON_GetObjectItem(recipe, "area");
+
+    if (cJSON_IsString(category) && list_contains(preferences.favorite_categories, category->valuestring)){
+        score += 0.1;
+    }
+
+    if (cJSON_IsString(area) && list_contains(preferences.favorite_areas, area->valuestring)){
+        score += 0.1;
+    }
+
+    return score;
+}
+
+/*
+Updates the array outside the function with the top recipes. Each result stores:
+- recipe: the recipe-object
+- score: the total score of the recipe
+- matching: a stringlist containing all matching ingredients
+*/
 void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences preferences, int number, RecipeResult best[]) {
-    /*
-    Updates the array outside the function with the top recipes. Each result stores:
-    - recipe: the recipe-object
-    - score: the total score of the recipe
-    - matching: a stringlist containing all matching ingredients
-    */
 
     // Initiate our top recipies
     for (int i = 0; i < number; i++) {
         best[i].recipe = NULL;
         best[i].score = -1;
         best[i].matching = (StringList){0};
-        best[i].total_ingredients = 0;
     }
 
     // Loop through each recipe of our json file
     cJSON *recipe;
     cJSON_ArrayForEach(recipe, meals) {
 
-        StringList matches = {0};
-
-        // For each recipe, loop through all ingredients chosen by the user adding matches to our "matches" stringlist.
-        cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
-        int total_ingredients = cJSON_GetArraySize(ingredients);
-        for (int i = 0; i < chosen.count; i++) {
-            cJSON *ingredient;
-            cJSON_ArrayForEach(ingredient, ingredients) {
-                cJSON *name = cJSON_GetObjectItem(ingredient, "name");
-                if (cJSON_IsString(name) && string_compare(chosen.items[i], name->valuestring) == 0) {
-                    string_add(&matches, chosen.items[i]);
-                    break;
-                }
-            }
-        }
-                if (matches.count == 0) {
-                     string_free(matches);
-                     continue; }
-        // Check for prefferences
-        int is_favorite_category = 0;
-        if (preferences.favorite_categories.count > 0){
-            cJSON *category_item = cJSON_GetObjectItem(recipe, "category");
-            if (cJSON_IsString(category_item)) {
-                char *category = category_item->valuestring;
-                is_favorite_category = list_contains(preferences.favorite_categories, category);
-            }
+        if (!recipe_is_allowed(recipe, preferences)){
+            continue;
         }
 
-        int is_favorite_area = 0;
-        if (preferences.favorite_areas.count > 0){
-            cJSON *area_item = cJSON_GetObjectItem(recipe, "area");
-            if (cJSON_IsString(area_item)) {
-                char *area = area_item->valuestring;
-                is_favorite_area = list_contains(preferences.favorite_areas, area);
-            }
-        }
+        StringList matches = find_matching_ingredients(recipe, chosen);
+        float score = calculate_recipe_score(recipe, matches, preferences);
 
-        // Calculate the total score
-        float score = matches.count;
-        if (is_favorite_category){
-            score += 0.1;
-        }
-        if (is_favorite_area){
-            score += 0.1;
-        }
-
-
+        // Insert the recipe into the top-N list
         int i;
         for (i = 0; i < number; i++) {
-
-            if (matches.count > best[i].matching.count) {
+            if (score > best[i].score) {
                 break;
             }
-            if (matches.count == best[i].matching.count &&
-                score > best[i].score) {
-                break;  } 
-            }
-                if (i == number) {
-                    string_free(matches);
-                    continue;
-                }
+        }
 
-                string_free(best[number - 1].matching);
+        if (i == number) {
+            string_free(matches);
+            continue;
+        }
 
-                for (int j = number - 1; j > i; j--) {
-                    best[j] = best[j - 1];
-                }
+        string_free(best[number - 1].matching);
 
-        best[i] = (RecipeResult){
-            recipe,
-            score,
-            matches,
-            total_ingredients
-        };
+        for (int j = number - 1; j > i; j--) {
+            best[j] = best[j - 1];
+        }
+        
+        cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
+        int total_ingredients = cJSON_GetArraySize(ingredients);
 
+        best[i] = (RecipeResult){recipe, score, matches, total_ingredients};
     }
 }
 

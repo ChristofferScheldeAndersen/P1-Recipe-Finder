@@ -693,12 +693,35 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                 }
 
                 // Samler opskriftens navn og antal matches
+                char matches_string[1000];
+                build_matches_string(best, i, matches_string);
+                
+                cJSON *category = cJSON_GetObjectItem(best[i].recipe, "category");
+                char *recipe_category;
+                if (cJSON_IsString(category)) {
+                    recipe_category = category->valuestring;
+                }
+
+                cJSON *area = cJSON_GetObjectItem(best[i].recipe, "area");
+                cJSON *country = cJSON_GetObjectItem(best[i].recipe, "country");
+                char *recipe_area;
+                if (cJSON_IsString(area)) {
+                    recipe_area = area->valuestring;
+                }
+                else{
+                    recipe_area = country->valuestring;
+                }
+
                 snprintf(line, sizeof(line),
-                         "%d. %s (%d/%d matches)",
-                         i + 1,
-                         recipe_name,
-                         best[i].matching.count,
-                         best[i].total_ingredients);
+                    "%d. %s - %s %s (%.1lf/%d - %s)",
+                    i + 1,
+                    recipe_name,
+                    recipe_area,
+                    recipe_category,
+                    best[i].score,
+                    best[i].total_ingredients,
+                    matches_string
+                );
 
                 if (i == selected) {
                     wattron(action, A_REVERSE);
