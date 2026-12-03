@@ -1,4 +1,4 @@
-#include "ncurses.h"
+#include "ui.h"
 
 int main(void) {
 
