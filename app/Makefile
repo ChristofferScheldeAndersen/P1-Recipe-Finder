@@ -1,6 +1,6 @@
 # Hjælpefilen i compat/ bruges kun på Mac. Andre systemer bygger som før.
 ifeq ($(shell uname),Darwin)
-MAC_FLAGS = -Icompat
+MAC_FLAGS = -Icompat -I/opt/homebrew/include -L/opt/homebrew/lib
 endif
 
 recipe_finder: main.c ncurses.c ncurses.h backend.c backend.h cJSON.c cJSON.h pdf_generator.c pdf_generator.h
