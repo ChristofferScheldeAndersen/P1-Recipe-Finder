@@ -770,7 +770,7 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                 }
 
                 snprintf(line, sizeof(line),
-                    "%d. %s - %s %s (%.0lf/%d - %s)",
+                    "%d. %s - %s %s \n      %.1lf/%d - %s)",
                     i + 1,
                     recipe_name,
                     recipe_area,
