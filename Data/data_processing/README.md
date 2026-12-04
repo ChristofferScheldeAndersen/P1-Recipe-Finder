@@ -59,9 +59,10 @@ Purpose:
 Reads `opskrifter_opdelt.json` and adds a `portions` field to each recipe that can be used for our portion size feature later. Note that the program uses very rough estimations that will be off in some cases. The aim is to have an roughly usefull estimate for >80% of recipes which would be in line with what one might ecpect for online estimates.
 
 - Sums ingredient amounts measured in `g` or `ml`, treating 1 ml ≈ 1 g.
-- Uses **300 g/ml per person** for regular recipes and **100 g/ml** for desserts.
-- Rounds to the nearest whole person, with a minimum of 1.
-- Uses `portions: 0` when no measurable amounts are available, indicating an uncertain estimate.
+- Water and oil used for frying are not counted.
+- Uses **300 g/ml per person** for regular recipes and **200 g/ml** for desserts.
+- Rounds to the nearest whole person, with a minimum of 3.
+- Recipes with no measurable amounts also get `portions: 3`. This is an uncertain estimate.
 
 
 
