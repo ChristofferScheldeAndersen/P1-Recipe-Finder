@@ -9,7 +9,7 @@
 /*Definerer værdien for konstanterne  i stedet for at skrive tallet hver gang*/
 #define ESC 27
 #define MENU_COUNT 5
-#define RECIPE_COUNT 10
+#define RECIPE_COUNT 3
 #define MAX_USERS 20
 
 /* Hvad brugeren valgte i en liste (returneres af edit_list) */
@@ -39,9 +39,9 @@ int initialize_ncurses(void)
     curs_set(0);
     keypad(stdscr, TRUE);
 
-    if (LINES < 24 || COLS < 60) {
+    if (LINES < 26 || COLS < 80) {
         endwin();
-        puts("Terminal must be at least 60x24.");
+        puts("Terminal must be at least 90x26.");
         return 0;
     }
 
@@ -74,7 +74,7 @@ void show_welcome_screen(void)
 
     int height = LINES - 3;
     int width = COLS - 4;
-    int start_y = 2;
+    int start_y = 1;
     int start_x = 2;
 
     WINDOW *welcome_win = newwin(height, width, start_y, start_x);
@@ -127,9 +127,9 @@ void show_welcome_screen(void)
 /* Opretter programmets tre vinduer. */
 int create_windows(Windows *windows)
 {
-    windows->menu = newwin(10, 35, 2, 2);
-    windows->info = newwin(10, COLS - 40, 2, 38);
-    windows->action = newwin(LINES - 15, COLS - 4, 12, 2);
+    windows->menu = newwin(10, 35, 1, 2);
+    windows->info = newwin(10, COLS - 40, 1, 38);
+    windows->action = newwin(LINES - 13, COLS - 4, 11, 2);
 
     // Kontrollerer om alle vinduer er oprettet
     if (windows->menu == NULL ||
@@ -331,7 +331,7 @@ void draw_menu(WINDOW *menu, int selected, int ingredient_count,
 
         // Leaves this menu row empty
         if (!visible[i]) {
-        continue;
+            continue;
         }
 
         // Fremhæver det valgte menupunkt
@@ -367,7 +367,7 @@ void draw_information(Windows windows, int selected)
         "[ USER PROFILES ]",
         "[ PREFERENCES ]",
         "[ INGREDIENT SEARCH ]",
-        "[ 10 BEST RECIPES ]",
+        "[ 3 BEST RECIPES ]",
         "[ EXIT ]"
     };
 
@@ -418,7 +418,7 @@ void run_menu(Windows windows, cJSON *meals)
 
         int visible[MENU_COUNT] = {
             1,                       // User Profile
-            selected_user != NULL,   // Preferences
+            1,                       // Preferences
             1,                       // Type in Ingredients
             chosen.count > 0,        // Calculate Best Recipes
             1                        // Exit
@@ -720,7 +720,8 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
         int selected = 0;
         int opened = -1;
         int first = 0;
-        int visible = getmaxy(action) - 4;
+        int available_rows = getmaxy(action) - 4;
+        int visible = (available_rows + 1) / 2;
 
         while (1) {
             if (selected < first) {
@@ -789,7 +790,7 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                     wattron(action, A_REVERSE);
                 }
 
-                print_line(action, 2 + i - first, 3, line);
+                print_line(action, 2 + (i - first) * 2, 3, line);
 
                 if (i == selected) {
                     wattroff(action, A_REVERSE);
@@ -1031,16 +1032,10 @@ void show_recipe(WINDOW *action, cJSON *recipe)
 
         int width = getmaxx(action);
 
-        // Viser anbefalet antal portioner
         mvwprintw(action, 0, 2,
-                  "[ RECOMMENDED PORTIONS: %d ]",
-                  recommended_portion_size);
-
-        // Viser brugerens valgte antal portioner
-        int portions_x = COLS / 2 - 15;
-
-        mvwprintw(action, 0, portions_x,
-                  "[ YOUR PORTIONS: ");
+                "[ RECOMMENDED PORTIONS: %d"
+                " | YOUR PORTIONS: ",
+                recommended_portion_size);
 
         if (selected_control == 0) {
             wattron(action, A_REVERSE);
@@ -1059,8 +1054,14 @@ void show_recipe(WINDOW *action, cJSON *recipe)
             wattron(action, A_REVERSE);
         }
 
-        mvwprintw(action, 0, width - 35,
-                  "[ PRESS P TO PRINT RECIPE ]");
+        const char *print_label =
+                   "[ PRESS P TO PRINT RECIPE ]";
+
+        int print_x =
+            width - (int)strlen(print_label) - 2;
+
+        mvwprintw(action, 0, print_x,
+                  "%s", print_label);
 
         if (selected_control == 1) {
             wattroff(action, A_REVERSE);
@@ -1400,10 +1401,7 @@ void user_profile(WINDOW *action,
     if (choice == 0) {
 
         *selected_user = NULL;
-        preferences_free(*preferences);
-        *preferences = (UserPreferences){0};
         *profile_activated = 1;
-        *preferences_activated = 0;
         return;
     }
 

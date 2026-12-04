@@ -2,12 +2,20 @@
 
 int main(void) {
 
-    initialize_ncurses();
+    if (!initialize_ncurses()) {
+        return 1;
+    }
+
     initialize_colors();
     show_welcome_screen();
 
-    Windows windows;
-    create_windows(&windows);
+    Windows windows = {0};
+
+    if (!create_windows(&windows)) {
+        cleanup_ncurses(windows);
+        puts("Could not create interface windows.");
+        return 1;
+    }
 
     cJSON *root = load_recipes("recipes_with_portions.json");
 

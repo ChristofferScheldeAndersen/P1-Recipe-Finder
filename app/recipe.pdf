@@ -58,12 +58,12 @@ ET
 BT
 /F1 11 Tf
 50 736 Td
-(- 250 g Fries) Tj
+(- 833 g Fries) Tj
 ET
 BT
 /F1 11 Tf
 50 721 Td
-(- 500 g Doner Meat) Tj
+(- 1.67e+03 g Doner Meat) Tj
 ET
 BT
 /F1 11 Tf
@@ -78,22 +78,22 @@ ET
 BT
 /F1 11 Tf
 50 676 Td
-(- 1 Lettuce) Tj
+(- 3.33 Lettuce) Tj
 ET
 BT
 /F1 11 Tf
 50 661 Td
-(- 1 Tomato) Tj
+(- 3.33 Tomato) Tj
 ET
 BT
 /F1 11 Tf
 50 646 Td
-(- 3 Cucumber) Tj
+(- 10 Cucumber) Tj
 ET
 BT
 /F1 11 Tf
 50 631 Td
-(- 100 g Gouda cheese) Tj
+(- 333 g Gouda cheese) Tj
 ET
 BT
 /F1 16 Tf
@@ -154,7 +154,7 @@ ET
 endstream
 endobj
 7 0 obj
-1459
+1471
 endobj
 xref
 0 8
@@ -165,7 +165,7 @@ xref
 0000000184 00000 n
 0000000282 00000 n
 0000000468 00000 n
-0000001981 00000 n
+0000001993 00000 n
 trailer
 <<
 /Root 1 0 R
@@ -173,5 +173,5 @@ trailer
 /Size 8
 >>
 startxref
-2001
+2013
 %%EOF
