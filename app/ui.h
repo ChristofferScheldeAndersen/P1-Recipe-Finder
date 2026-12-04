@@ -1,5 +1,5 @@
-#ifndef MEAL_PLANNING_NCURSES_H
-#define MEAL_PLANNING_NCURSES_H
+#ifndef MEAL_PLANNING_UI_H
+#define MEAL_PLANNING_UI_H
 
 #include "backend.h"
 #if __has_include(<ncurses.h>)
@@ -34,7 +34,7 @@ int read_input(WINDOW *action, char *input, int size);
 int read_search(WINDOW *action, char *input, int size);
 
 // Hovedmenu
-void draw_menu(WINDOW *menu, int selected, int ingredient_count, int profile_activated, int preferences_activated);
+void draw_menu(WINDOW *menu, int selected, int ingredient_count, int profile_activated, int preferences_activated, const int visible[]);
 void draw_information(Windows windows, int selected);
 void run_menu(Windows windows, cJSON *meals);
 
