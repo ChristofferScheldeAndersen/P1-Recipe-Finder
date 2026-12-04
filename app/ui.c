@@ -1,9 +1,8 @@
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "backend.h"
-#include "ncurses.h"
+#include "ui.h"
 #include "pdf_generator.h"
 #include "cJSON.h"
 
@@ -20,8 +19,14 @@
 #define LIST_ADD 2
 #define LIST_STAY 3
 
+static void erase_scroll_indicator(WINDOW *window);
+static void draw_scroll_indicator(WINDOW *window,
+                                  int position,
+                                  int visible,
+                                  int total);
+static void clear_scroll_indicator(WINDOW *window);
 
-/* Starter ncurses og kontrollerer terminalens størrelse.*/
+/* Starter ncurses og kontrollerer terminalens størrelse. */
 
 int initialize_ncurses(void)
 {
@@ -34,9 +39,9 @@ int initialize_ncurses(void)
     curs_set(0);
     keypad(stdscr, TRUE);
 
-    if (LINES < 24 || COLS < 60) {
+    if (LINES < 26 || COLS < 80) {
         endwin();
-        puts("Terminal must be at least 60x24.");
+        puts("Terminal must be at least 90x26.");
         return 0;
     }
 
@@ -44,8 +49,7 @@ int initialize_ncurses(void)
 }
 
 
-/* Definerer programmets farver.
-*/
+/* Definerer programmets farver. */
 void initialize_colors(void)
 {
     if (has_colors()) {
@@ -70,7 +74,7 @@ void show_welcome_screen(void)
 
     int height = LINES - 3;
     int width = COLS - 4;
-    int start_y = 2;
+    int start_y = 1;
     int start_x = 2;
 
     WINDOW *welcome_win = newwin(height, width, start_y, start_x);
@@ -120,13 +124,12 @@ void show_welcome_screen(void)
 }
 
 
-
 /* Opretter programmets tre vinduer. */
 int create_windows(Windows *windows)
 {
-    windows->menu = newwin(10, 35, 2, 2);
-    windows->info = newwin(10, COLS - 40, 2, 38);
-    windows->action = newwin(LINES - 15, COLS - 4, 12, 2);
+    windows->menu = newwin(10, 35, 1, 2);
+    windows->info = newwin(10, COLS - 40, 1, 38);
+    windows->action = newwin(LINES - 13, COLS - 4, 11, 2);
 
     // Kontrollerer om alle vinduer er oprettet
     if (windows->menu == NULL ||
@@ -171,6 +174,8 @@ void cleanup_ncurses(Windows windows)
 /* Rydder et vindue og tegner ramme og overskrift. */
 void draw_window(WINDOW *window, const char *title)
 {
+    clear_scroll_indicator(window);
+
     werase(window);
     box(window, 0, 0);
 
@@ -178,6 +183,16 @@ void draw_window(WINDOW *window, const char *title)
                getmaxx(window) - 4);
 }
 
+void print_text(WINDOW *parent, const char *text) {
+    WINDOW *child = derwin(parent, getmaxy(parent) - 4, getmaxx(parent) - 6, 2, 3);
+
+    if (child == NULL) return;
+
+    waddstr(child, text);
+    delwin(child);
+
+    // check if text exceeds window character limit, call scrolling function if yes?
+}
 
 /* Skriver tekst uden at overskrive vinduets ramme. */
 void print_line(WINDOW *window, int row, int col,
@@ -202,7 +217,7 @@ void show_message(WINDOW *action, const char *message)
 
     print_line(action, 2, 3, message);
 
-    print_line(action, getmaxy(action) - 2, 3,
+    print_line(action, getmaxy(action) - 3, 3,
                "Press any key to return.");
 
     wrefresh(action);
@@ -283,28 +298,41 @@ int read_search(WINDOW *action, char *input, int size)
 /* Tegner hovedmenuen og markerer det valgte menupunkt.
    Faner hvor brugeren har foretaget et valg, bliver grønne. */
 void draw_menu(WINDOW *menu, int selected, int ingredient_count,
-               int profile_activated, int preferences_activated)
+               int profile_activated, int preferences_activated,
+               const int visible[]) // Needed to make interaction flow better; allows interaction with visibility
 {
     const char *items[MENU_COUNT] = {
         "User Profile",
-        "Type in Ingredients",
         "Preferences",
+        "Type in Ingredients",
         "Calculate Best Recipes",
         "Exit"
     };
 
     // Hvilke faner der er grønne (1 = grøn)
     int change_colour[MENU_COUNT] = {
-        profile_activated,      // User Profile
-        ingredient_count > 0,   // Type in Ingredients
-        preferences_activated,  // Preferences
-        0,                      // Calculate Best Recipes
-        0                       // Exit
+        profile_activated,
+        preferences_activated,
+        ingredient_count > 0,
+        0,
+        0
     };
 
     draw_window(menu, "[ SELECTION MENU ]");
 
     for (int i = 0; i < MENU_COUNT; i++) {
+
+        int row = i + 2;
+
+        // Move Exit down by one row
+        if (i == MENU_COUNT - 1) {
+            row++;
+        }
+
+        // Leaves this menu row empty
+        if (!visible[i]) {
+            continue;
+        }
 
         // Fremhæver det valgte menupunkt
         if (i == selected) {
@@ -316,11 +344,11 @@ void draw_menu(WINDOW *menu, int selected, int ingredient_count,
             wattron(menu, COLOR_PAIR(3));
         }
 
-        mvwprintw(menu, i + 2, 3, "%-29s", items[i]);
+        mvwprintw(menu, row, 3, "%-29s", items[i]);
 
         // Viser antallet af valgte ingredienser
-        if (i == 1) {
-            mvwprintw(menu, i + 2, 24,
+        if (i == 2) {
+            mvwprintw(menu, row , 24,
                       "(%d)", ingredient_count);
         }
 
@@ -337,16 +365,16 @@ void draw_information(Windows windows, int selected)
 {
     const char *titles[MENU_COUNT] = {
         "[ USER PROFILES ]",
-        "[ INGREDIENT SEARCH ]",
         "[ PREFERENCES ]",
+        "[ INGREDIENT SEARCH ]",
         "[ 3 BEST RECIPES ]",
         "[ EXIT ]"
     };
 
     const char *descriptions[MENU_COUNT] = {
         "Create a user profile.",
-        "Search for ingredients you have at home.",
         "Change preferences temporarily.",
+        "Search for ingredients you have at home.",
         "Find recipes matching your ingredients.",
         "Exit the program."
     };
@@ -388,13 +416,22 @@ void run_menu(Windows windows, cJSON *meals)
 
     while (running) {
 
-        mvprintw(LINES - 2, 2,
-                 "UP/DOWN: Navigate | ENTER/RIGHT: Select | LEFT: Back");
+        int visible[MENU_COUNT] = {
+            1,                       // User Profile
+            1,                       // Preferences
+            1,                       // Type in Ingredients
+            chosen.count > 0,        // Calculate Best Recipes
+            1                        // Exit
+        };
+
+        mvprintw(LINES - 2, 5,
+                 "UP/DOWN: Navigate & Scroll | ENTER/RIGHT: Select | ESC/LEFT: Return");
 
         refresh();
 
         draw_menu(windows.menu, selected, chosen.count,
-                  profile_activated, preferences_activated);
+                  profile_activated, preferences_activated,
+                  visible);
         draw_information(windows, selected);
         draw_profile_status(windows, selected,
                             selected_user, profile_activated);
@@ -403,28 +440,35 @@ void run_menu(Windows windows, cJSON *meals)
 
         // Pil op
         if (key == KEY_UP) {
+            do {
+                selected--;
 
-            selected--;
-
-            if (selected < 0) {
-                selected = MENU_COUNT - 1;
-            }
+                if (selected < 0) {
+                    selected = MENU_COUNT - 1;
+                }
+            } while (!visible[selected]);
         }
 
         // Pil ned
         else if (key == KEY_DOWN) {
+            do {
+                selected++;
 
-            selected++;
-
-            if (selected == MENU_COUNT) {
-                selected = 0;
-            }
+                if (selected == MENU_COUNT) {
+                    selected = 0;
+                }
+            } while (!visible[selected]);
         }
 
         // Åbner det valgte menupunkt
         else if (key == '\n' ||
                  key == KEY_ENTER ||
                  key == KEY_RIGHT) {
+
+            // Redraw menu without a highlighted item while using action window
+            draw_menu(windows.menu, -1, chosen.count,
+                      profile_activated, preferences_activated,
+                      visible);
 
             switch (selected) {
 
@@ -436,10 +480,6 @@ void run_menu(Windows windows, cJSON *meals)
                     break;
 
                 case 1:
-                    input_ingredients(windows.action, &chosen);
-                    break;
-
-                case 2: {
                     // Midlertidig bruger, så intet gemmes i profilen
                     User temporary = {0};
                     temporary.preferences = preferences;
@@ -453,6 +493,11 @@ void run_menu(Windows windows, cJSON *meals)
 
                     preferences = temporary.preferences;
                     break;
+
+                case 2: {
+                    input_ingredients(windows.action, &chosen);
+                    break;
+                    
                 }
 
                 case 3:
@@ -505,10 +550,10 @@ void input_ingredients(WINDOW *action, StringList *chosen)
 
         print_line(action, 2, 3,
                    "Type in your ingredients:");
-
+        /*
         print_line(action, getmaxy(action) - 2, 3,
                    "ESC: Back to menu");
-
+        */
         // ESC eller tom ENTER går tilbage til menuen
         if (read_search(action, input, sizeof(input)) != 1) {
             return;
@@ -542,7 +587,7 @@ void display_ingredients(WINDOW *action, const char *title,
                          const char *labels[], int buttons)
 {
     int height = getmaxy(action);
-    int visible = height - 6;
+    int visible = height - 7;
 
     // Tre knapper kræver en linje mere
     if (buttons > 2) {
@@ -554,7 +599,7 @@ void display_ingredients(WINDOW *action, const char *title,
     draw_window(action, title);
 
     if (search && found.count == 0) {
-        print_line(action, 1, 3, "No matches found.");
+        print_line(action, 2, 3, "No matches found.");
     }
 
     else {
@@ -563,7 +608,7 @@ void display_ingredients(WINDOW *action, const char *title,
                         : "Options: %d | Chosen: %d",
                  found.count, chosen->count);
 
-        print_line(action, 1, 3, line);
+        print_line(action, 2, 3, line);
     }
 
     // Viser de muligheder som der er plads til
@@ -593,7 +638,7 @@ void display_ingredients(WINDOW *action, const char *title,
                  "%d. [%c] %s",
                  i + 1, mark, found.items[i]);
 
-        print_line(action, 2 + i - first, 3, line);
+        print_line(action, 3 + i - first, 3, line);
 
         if (checked) {
             wattroff(action, COLOR_PAIR(3));
@@ -618,10 +663,10 @@ void display_ingredients(WINDOW *action, const char *title,
         wattroff(action, A_REVERSE);
         wattroff(action, COLOR_PAIR(5));
     }
-
+    /*
     print_line(action, height - 2, 3,
                "UP/DOWN: Move | ENTER: Select | ESC: Back");
-
+    */
     wrefresh(action);
 }
 
@@ -672,14 +717,26 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
     }
 
     else {
-
         int selected = 0;
+        int opened = -1;
+        int first = 0;
+        int available_rows = getmaxy(action) - 4;
+        int visible = (available_rows + 1) / 2;
 
         while (1) {
+            if (selected < first) {
+                first = selected;
+            }
+
+            if (selected >= first + visible) {
+                first = selected - visible + 1;
+            }
 
             draw_window(action, "[ YOUR BEST RECIPES ]");
 
-            for (int i = 0; i < available; i++) {
+            for (int i = first;
+                 i < available && i < first + visible;
+                 i++) {
 
                 cJSON *name =
                     cJSON_GetObjectItem(best[i].recipe, "name");
@@ -713,7 +770,7 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                 }
 
                 snprintf(line, sizeof(line),
-                    "%d. %s - %s %s (%.1lf/%d - %s)",
+                    "%d. %s - %s %s \n      %.1lf/%d - %s)",
                     i + 1,
                     recipe_name,
                     recipe_area,
@@ -723,21 +780,34 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                     matches_string
                 );
 
+                // Previously opened recipe is green
+                if (i == opened) {
+                    wattron(action, COLOR_PAIR(3));
+                }
+
+                // Current cursor position is highlighted
                 if (i == selected) {
                     wattron(action, A_REVERSE);
                 }
 
-                print_line(action, 2 + i, 3, line);
+                print_line(action, 2 + (i - first) * 2, 3, line);
 
                 if (i == selected) {
                     wattroff(action, A_REVERSE);
                 }
-            }
 
+                if (i == opened) {
+                    wattroff(action, COLOR_PAIR(3));
+                }
+            }
+            /*
             print_line(action, getmaxy(action) - 2, 3,
                        "ENTER: Open | ESC: Back");
-
+            */
             wrefresh(action);
+
+            draw_scroll_indicator(action, first,
+                                   visible, available);
 
             int key = wgetch(action);
 
@@ -755,6 +825,8 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
             else if (key == '\n' ||
                      key == KEY_ENTER ||
                      key == KEY_RIGHT) {
+
+                opened = selected;
 
                 cJSON *recipe_copy =
                     cJSON_Duplicate(best[selected].recipe, 1);
@@ -820,7 +892,7 @@ void print_recipe_text(WINDOW *action, const char *text,
         // Beregner linjens placering efter scroll
         int screen_row = *row - offset;
 
-        if (screen_row >= 1 && screen_row < bottom) {
+        if (screen_row >= 2 && screen_row < bottom) {
 
             mvwaddnstr(action, screen_row, 3, text, length);
         }
@@ -837,9 +909,88 @@ void print_recipe_text(WINDOW *action, const char *text,
     }
 }
 
+// Adds scroll bar to the left of action box, first function
+static void erase_scroll_indicator(WINDOW *window)
+{
+    int x = getbegx(window) - 1;
+
+    if (x < 0) {
+        return;
+    }
+
+    int top = getbegy(window) + 1;
+    int bottom = getbegy(window) + getmaxy(window) - 2;
+
+    for (int y = top; y <= bottom; y++) {
+        mvaddch(y, x, ' ');
+    }
+}
+
+// Adds scroll bar to the left of action box, second function
+static void draw_scroll_indicator(WINDOW *window,
+                                  int position,
+                                  int visible,
+                                  int total)
+{
+    erase_scroll_indicator(window);
+
+    // Everything fits, so no scrollbar is required
+    if (total <= visible || visible <= 0) {
+        refresh();
+        return;
+    }
+
+    int x = getbegx(window) - 1;
+    int top = getbegy(window) + 1;
+    int bottom = getbegy(window) + getmaxy(window) - 2;
+
+    int track_size = bottom - top + 1;
+    int maximum = total - visible;
+
+    /*
+     * The scrollbar thumb becomes smaller when there is
+     * more content relative to the visible area.
+     */
+    int thumb_size = (visible * track_size) / total;
+
+    if (thumb_size < 1) {
+        thumb_size = 1;
+    }
+
+    if (thumb_size > track_size) {
+        thumb_size = track_size;
+    }
+
+    if (position < 0) {
+        position = 0;
+    }
+
+    if (position > maximum) {
+        position = maximum;
+    }
+
+    int travel = track_size - thumb_size;
+    int thumb_y = top;
+
+    if (maximum > 0) {
+        thumb_y += (position * travel) / maximum;
+    }
+
+    for (int i = 0; i < thumb_size; i++) {
+        mvaddch(thumb_y + i, x, ACS_CKBOARD);
+    }
+
+    refresh();
+}
+
+// Adds scroll bar to the left of action box, second function
+static void clear_scroll_indicator(WINDOW *window)
+{
+    erase_scroll_indicator(window);
+    refresh();
+}
 
 /* Viser opskriftens navn, ingredienser og instruktioner. */
-
 void show_recipe(WINDOW *action, cJSON *recipe)
 {
     // Henter opskriftens anbefalede antal portioner
@@ -875,40 +1026,45 @@ void show_recipe(WINDOW *action, cJSON *recipe)
 
     while (1) {
 
-        int row = 4;
+        int row = 2;
 
-        draw_window(action, "[ RECIPE ]");
+        draw_window(action, "");
 
         int width = getmaxx(action);
 
-        // Viser anbefalet antal portioner
-        mvwprintw(action, 1, 15,
-                  "[ RECOMMENDED PORTIONS: %d ]",
-                  recommended_portion_size);
-
-        // Viser brugerens valgte antal portioner
-        if (selected_control == 0) {
-            wattron(action, A_REVERSE | A_BLINK);
-        }
-
-        mvwprintw(action, 2, 3,
-                  "[ YOUR PORTIONS: %-3s ]",
-                  portion_input);
+        mvwprintw(action, 0, 2,
+                "[ RECOMMENDED PORTIONS: %d"
+                " | YOUR PORTIONS: ",
+                recommended_portion_size);
 
         if (selected_control == 0) {
-            wattroff(action, A_REVERSE | A_BLINK);
+            wattron(action, A_REVERSE);
         }
+
+        wprintw(action, "%-2s", portion_input);
+
+        if (selected_control == 0) {
+            wattroff(action, A_REVERSE);
+        }
+
+        wprintw(action, " ]");
 
         // Viser print recipe-kontrollen
         if (selected_control == 1) {
-            wattron(action, A_REVERSE | A_BLINK);
+            wattron(action, A_REVERSE);
         }
 
-        mvwprintw(action, 2, width - 35,
-                  "[ PRESS P TO PRINT RECIPE ]");
+        const char *print_label =
+                   "[ PRESS P TO PRINT RECIPE ]";
+
+        int print_x =
+            width - (int)strlen(print_label) - 2;
+
+        mvwprintw(action, 0, print_x,
+                  "%s", print_label);
 
         if (selected_control == 1) {
-            wattroff(action, A_REVERSE | A_BLINK);
+            wattroff(action, A_REVERSE);
         }
 
         // Viser opskriftens navn
@@ -1004,23 +1160,12 @@ void show_recipe(WINDOW *action, cJSON *recipe)
         }
 
         // Viser hjælp til navigation nederst
-        if (selected_control == 0) {
-
-            print_line(action, getmaxy(action) - 2, 3,
-                       "P: Save PDF | TYPE PORTIONS | ENTER: Apply | ESC: Return");
-
-            curs_set(1);
-            wmove(action, 2, 19 + input_length);
-
-        } else {
-
-            print_line(action, getmaxy(action) - 2, 3,
-                       "P: Save PDF | UP/DOWN: Scroll | ESC: Back to Portions");
-
-            curs_set(0);
-        }
-
         wrefresh(action);
+        int visible_rows = getmaxy(action) - 4;
+        int total_rows = row - 2;
+
+        draw_scroll_indicator(action, offset,
+                              visible_rows, total_rows);
 
         int key = wgetch(action);
 
@@ -1036,7 +1181,14 @@ void show_recipe(WINDOW *action, cJSON *recipe)
         // Brugeren redigerer antal portioner
         if (selected_control == 0) {
 
-            if (key >= '0' && key <= '9') {
+            if (key == KEY_UP && offset > 0) {
+                offset--;
+            }
+            else if (key == KEY_DOWN &&
+                    row - offset > getmaxy(action) - 2) {
+                offset++;
+            }
+            else if (key >= '0' && key <= '9') {
 
                 if (replace_input) {
                     input_length = 0;
@@ -1077,7 +1229,7 @@ void show_recipe(WINDOW *action, cJSON *recipe)
 
                 input_length = strlen(portion_input);
                 replace_input = 1;
-                selected_control = 1;
+                // selected_control = 1; // Removed because printing has a keybind, doesn't need enter and selection
 
             } else if (key == ESC) {
                 break;
@@ -1123,7 +1275,7 @@ int profile_menu(WINDOW *action, User users[], int count)
     int total = count + 2;
     int selected = 0;
     int first = 0;
-    int visible = getmaxy(action) - 6;
+    int visible = getmaxy(action) - 7;
 
     while (1) {
 
@@ -1137,6 +1289,9 @@ int profile_menu(WINDOW *action, User users[], int count)
         }
 
         draw_window(action, "[ USER PROFILES ]");
+
+        print_line(action, 5 - first, 3,
+                   "Or select an existing profile:");
 
         for (int i = first;
              i < total && i < first + visible;
@@ -1154,17 +1309,24 @@ int profile_menu(WINDOW *action, User users[], int count)
                 wattron(action, A_REVERSE);
             }
 
-            print_line(action, 2 + i - first, 3, text);
+            if (i <= 1) {
+                print_line(action, 2 + i - first, 3, text);
+            } else print_line(action, 4 + i - first, 3, text);
 
             if (i == selected) {
                 wattroff(action, A_REVERSE);
             }
         }
-
+        /*
         print_line(action, getmaxy(action) - 2, 3,
                    "UP/DOWN: Move | ENTER: Select | ESC: Back");
-
+        
         wrefresh(action);
+        */
+        wrefresh(action);
+
+        draw_scroll_indicator(action, first,
+                              visible, total);
 
         int key = wgetch(action);
 
@@ -1239,10 +1401,7 @@ void user_profile(WINDOW *action,
     if (choice == 0) {
 
         *selected_user = NULL;
-        preferences_free(*preferences);
-        *preferences = (UserPreferences){0};
         *profile_activated = 1;
-        *preferences_activated = 0;
         return;
     }
 
@@ -1326,7 +1485,7 @@ int profile_options(WINDOW *action, const char *name)
 
         draw_window(action, "[ USER PROFILE ]");
 
-        print_line(action, 1, 3, name);
+        print_line(action, 2, 3, name);
 
         for (int i = 0; i < 2; i++) {
 
@@ -1334,18 +1493,18 @@ int profile_options(WINDOW *action, const char *name)
                 wattron(action, A_REVERSE);
             }
 
-            print_line(action, 2 + i, 3, options[i]);
+            print_line(action, 3 + i, 3, options[i]);
 
             if (i == selected) {
                 wattroff(action, A_REVERSE);
             }
         }
-
+        /*
         print_line(action, getmaxy(action) - 2, 3,
                    "UP/DOWN: Move | ENTER: Select | ESC: Back");
 
         wrefresh(action);
-
+        */
         int key = wgetch(action);
 
         if (key == KEY_UP && selected > 0) {
@@ -1420,6 +1579,9 @@ int edit_list(WINDOW *action, const char *title,
 
         display_ingredients(action, title, options, chosen,
                             selected, first, search, labels, buttons);
+
+        draw_scroll_indicator(action, first,
+                              visible, options.count);
 
         int key = wgetch(action);
 
@@ -1557,9 +1719,10 @@ int edit_user(WINDOW *action, User *user,
 
             case 0:
                 result = edit_list(action,
-                                   "[ ALLOWED CATEGORIES (untick to exclude) ]",
+                                   "[ ALLOWED CATEGORIES ]",
                                    categories, &edited.allowed_categories,
                                    0, "[D = NEXT]", step_save);
+                //show_message(info, "Untick to exclude");
 
                 // Mindst én kategori skal være valgt for at gå videre
                 if (result != LIST_BACK &&
