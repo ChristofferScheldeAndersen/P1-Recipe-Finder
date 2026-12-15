@@ -41,7 +41,7 @@ int initialize_ncurses(void)
 
     if (LINES < 26 || COLS < 80) {
         endwin();
-        puts("Terminal must be at least 90x26.");
+        puts("Terminal must be at least 80x26.");
         return 0;
     }
 
@@ -60,6 +60,8 @@ void initialize_colors(void)
         init_pair(5, COLOR_YELLOW, COLOR_BLACK);
 
         bkgd(COLOR_PAIR(1));
+        erase();
+        refresh();
     }
 }
 
@@ -387,9 +389,14 @@ void draw_information(Windows windows, int selected)
                       descriptions[selected], &row, 0);
 
     draw_window(windows.action, titles[selected]);
-
-    print_line(windows.action, 2, 3,
+    
+    if (selected == 4) {
+        print_line(windows.action, 2, 3,
+               "Press ENTER or RIGHT to exit.");
+    } else {
+         print_line(windows.action, 2, 3,
                "Press ENTER or RIGHT to open.");
+    }
 
     wrefresh(windows.info);
     wrefresh(windows.action);
@@ -721,7 +728,7 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
         int opened = -1;
         int first = 0;
         int available_rows = getmaxy(action) - 4;
-        int visible = (available_rows + 1) / 2;
+        int visible = (available_rows + 1) / 3;
 
         while (1) {
             if (selected < first) {
@@ -740,8 +747,6 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
 
                 cJSON *name =
                     cJSON_GetObjectItem(best[i].recipe, "name");
-
-                char line[512];
 
                 const char *recipe_name = "Unnamed recipe";
 
@@ -769,16 +774,22 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                     recipe_area = country->valuestring;
                 }
 
-                snprintf(line, sizeof(line),
-                    "%d. %s - %s %s \n      %.1lf/%d - %s)",
-                    i + 1,
-                    recipe_name,
-                    recipe_area,
-                    recipe_category,
-                    best[i].score,
-                    best[i].total_ingredients,
-                    matches_string
-                );
+                char first_line[512];
+                char second_line[512];
+
+                snprintf(first_line, sizeof(first_line),
+                        "%d. %s - %s %s | Score: %.1lf",
+                        i + 1,
+                        recipe_name,
+                        recipe_area,
+                        recipe_category,
+                        best[i].score);
+
+                snprintf(second_line, sizeof(second_line),
+                        "    Ingredient matches: %d/%d (%s)",
+                        best[i].matching.count,
+                        best[i].total_ingredients,
+                        matches_string);
 
                 // Previously opened recipe is green
                 if (i == opened) {
@@ -790,7 +801,10 @@ void display_best_recipes(WINDOW *action, cJSON *meals,
                     wattron(action, A_REVERSE);
                 }
 
-                print_line(action, 2 + (i - first) * 2, 3, line);
+                int row = 2 + (i - first) * 3;
+
+                print_line(action, row, 3, first_line);
+                print_line(action, row + 1, 3, second_line);
 
                 if (i == selected) {
                     wattroff(action, A_REVERSE);
