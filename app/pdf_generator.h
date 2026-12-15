@@ -3,8 +3,8 @@
 
 #include "cJSON.h"
 
-/* Eksporterer en opskrift til recipe.pdf i programmets aktuelle mappe.
-   Returnerer 1 ved succes og ellers 0, hvis PDF'en ikke kunne oprettes. */
+/* Exports a recipe to recipe.pdf in the current working directory.
+   Returns 1 on success and 0 if the PDF could not be created. */
 int export_recipe_pdf(const cJSON *recipe);
 
 #endif
