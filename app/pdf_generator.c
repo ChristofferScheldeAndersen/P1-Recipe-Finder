@@ -52,9 +52,7 @@ static int pdf_write_text(PdfWriter *writer, const char *text) {
     while (cursor != NULL && *cursor != '\0') {
         // Processes one paragraph at a time. Paragraphs are separated by line breaks.
         const char *paragraph_end = strchr(cursor, '\n');
-        size_t paragraph_length = paragraph_end != NULL
-                                      ? (size_t)(paragraph_end - cursor)
-                                      : strlen(cursor);
+        size_t paragraph_length = paragraph_end != NULL ? (size_t)(paragraph_end - cursor) : strlen(cursor);
 
         while (paragraph_length > 0 && cursor[paragraph_length - 1] == '\r') {
             paragraph_length--;
@@ -73,13 +71,11 @@ static int pdf_write_text(PdfWriter *writer, const char *text) {
                 char line[1024];
 
                 // Measures text until the next character would exceed the page width.
-                while (end < paragraph_length &&
-                       end - start < sizeof(line) - 1) {
+                while (end < paragraph_length && end - start < sizeof(line) - 1) {
                     size_t length = end - start + 1;
                     memcpy(line, cursor + start, length);
                     line[length] = '\0';
-                    if (HPDF_Page_TextWidth(writer->page, line) >
-                        PDF_RIGHT - PDF_LEFT) {
+                    if (HPDF_Page_TextWidth(writer->page, line) > PDF_RIGHT - PDF_LEFT) {
                         break;
                     }
                     if (cursor[end] == ' ' || cursor[end] == '\t') {
@@ -89,8 +85,7 @@ static int pdf_write_text(PdfWriter *writer, const char *text) {
                 }
 
                 // Prefers splitting lines at spaces to avoid breaking words.
-                if (end < paragraph_length && last_space != (size_t)-1 &&
-                    last_space >= start) {
+                if (end < paragraph_length && last_space != (size_t)-1 && last_space >= start) {
                     end = last_space;
                 }
                 else if (end == start) {
@@ -104,8 +99,7 @@ static int pdf_write_text(PdfWriter *writer, const char *text) {
                     return 0;
                 }
                 start = end;
-                while (start < paragraph_length &&
-                       (cursor[start] == ' ' || cursor[start] == '\t')) {
+                while (start < paragraph_length && (cursor[start] == ' ' || cursor[start] == '\t')) {
                     start++;
                 }
             }
@@ -190,16 +184,13 @@ int export_recipe_pdf(const cJSON *recipe) {
         }
 
         if (amount_text[0] != '\0' && cJSON_IsString(unit)) {
-            snprintf(line, sizeof(line), "- %s %s %s", amount_text,
-                     unit->valuestring, ingredient_name->valuestring);
+            snprintf(line, sizeof(line), "- %s %s %s", amount_text, unit->valuestring, ingredient_name->valuestring);
         }
         else if (amount_text[0] != '\0') {
-            snprintf(line, sizeof(line), "- %s %s", amount_text,
-                     ingredient_name->valuestring);
+            snprintf(line, sizeof(line), "- %s %s", amount_text, ingredient_name->valuestring);
         }
         else if (cJSON_IsString(unit)) {
-            snprintf(line, sizeof(line), "- %s %s", unit->valuestring,
-                     ingredient_name->valuestring);
+            snprintf(line, sizeof(line), "- %s %s", unit->valuestring, ingredient_name->valuestring);
         }
         else {
             snprintf(line, sizeof(line), "- %s", ingredient_name->valuestring);
@@ -212,8 +203,7 @@ int export_recipe_pdf(const cJSON *recipe) {
     }
 
     if (!pdf_write_heading(&writer, "INSTRUCTIONS:") ||
-        (cJSON_IsString(instructions) &&
-         !pdf_write_text(&writer, instructions->valuestring))) {
+        (cJSON_IsString(instructions) && !pdf_write_text(&writer, instructions->valuestring))) {
         HPDF_Free(writer.pdf);
         return 0;
     }

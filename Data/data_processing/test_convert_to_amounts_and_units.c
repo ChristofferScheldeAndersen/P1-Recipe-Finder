@@ -48,22 +48,28 @@ int main(void) {
     puts("---------------------------------------------------------------------------------------------------");
     for (size_t i = 0; i < n; i++) {
         Parsed p = parse(tests[i].input);
-        int a_ok = (p.has_amount == tests[i].has_amount) &&
-            (!p.has_amount || (p.amount - tests[i].amount < 1e-6 && tests[i].amount - p.amount < 1e-6));
+        int a_ok = (p.has_amount == tests[i].has_amount) && (!p.has_amount ||
+            (p.amount - tests[i].amount < 1e-6 && tests[i].amount - p.amount < 1e-6));
         int u_ok = !strcmp(p.unit, tests[i].unit);
         int no_ok = !strcmp(p.note, tests[i].note);
         int ok = a_ok && u_ok && no_ok;
         char amount[32];
-        if (p.has_amount)
+        if (p.has_amount) {
             snprintf(amount, sizeof amount, "%.10g", p.amount);
-        else
+        }
+        else {
             strcpy(amount, "-");
-        printf("%02zu  %-24s %12s %-16s %-28s %s\n", i + 1, tests[i].input, amount, p.unit[0] ? p.unit : "-", p.note[0] ? p.note : "-", ok ? "PASS" : "FAIL");
+        }
+        printf("%02zu  %-24s %12s %-16s %-28s %s\n",
+            i + 1, tests[i].input, amount, p.unit[0] ? p.unit : "-", p.note[0] ? p.note : "-",
+            ok ? "PASS" : "FAIL");
         if (!ok) {
             printf("    EXPECTED: amount=%s", tests[i].has_amount ? "" : "-");
-            if (tests[i].has_amount)
+            if (tests[i].has_amount) {
                 printf("%.10g", tests[i].amount);
-            printf(" | unit=%s | note=%s\n", tests[i].unit[0] ? tests[i].unit : "-", tests[i].note[0] ? tests[i].note : "-");
+            }
+            printf(" | unit=%s | note=%s\n",
+                tests[i].unit[0] ? tests[i].unit : "-", tests[i].note[0] ? tests[i].note : "-");
             printf("    MISMATCH: %s%s%s\n", a_ok ? "" : "amount ", u_ok ? "" : "unit ", no_ok ? "" : "note");
             failed++;
         }
@@ -73,7 +79,8 @@ int main(void) {
     for (size_t i = 0; i < m; i++) {
         char *got = instructions(instructions_tests[i].input);
         int ok = !strcmp(got, instructions_tests[i].expected);
-        printf("\n[%02zu] %s\n  INPUT : %s\n  OUTPUT: %s\n", i + 1, ok ? "PASS" : "FAIL", instructions_tests[i].input, got);
+        printf("\n[%02zu] %s\n  INPUT : %s\n  OUTPUT: %s\n",
+            i + 1, ok ? "PASS" : "FAIL", instructions_tests[i].input, got);
         if (!ok) {
             printf("  EXPECTED: %s\n", instructions_tests[i].expected);
             failed++;

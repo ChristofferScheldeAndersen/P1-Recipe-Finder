@@ -13,8 +13,9 @@ static void write_meal(FILE *f, const cJSON *meal) {
     fputs("    {\n", f);
     int first = 1;
     for (const cJSON *field = meal->child; field; field = field->next) {
-        if (!first)
+        if (!first) {
             fputs(",\n", f);
+        }
         first = 0;
         fprintf(f, "      \"%s\": ", field->string);
         if (!strcmp(field->string, "ingredients") && cJSON_IsArray(field)) {
@@ -22,8 +23,9 @@ static void write_meal(FILE *f, const cJSON *meal) {
             int first_ingredient = 1;
             for (const cJSON *ing = field->child; ing; ing = ing->next) {
                 char *s = cJSON_PrintUnformatted(ing);
-                if (!first_ingredient)
+                if (!first_ingredient) {
                     fputs(",\n", f);
+                }
                 fprintf(f, "        %s", s);
                 first_ingredient = 0;
                 free(s);
@@ -89,8 +91,9 @@ int main(void) {
             cJSON *amount = cJSON_GetObjectItemCaseSensitive(ing, "amount");
             cJSON *unit = cJSON_GetObjectItemCaseSensitive(ing, "unit");
             if (cJSON_IsNumber(amount) && cJSON_IsString(unit) &&
-                (!strcmp(unit->valuestring, "g") || !strcmp(unit->valuestring, "ml")))
+                (!strcmp(unit->valuestring, "g") || !strcmp(unit->valuestring, "ml"))) {
                 total += amount->valuedouble;
+            }
         }
         cJSON *category = cJSON_GetObjectItemCaseSensitive(meal, "category");
         int dessert = cJSON_IsString(category) && !strcmp(category->valuestring, "Dessert");
@@ -108,8 +111,9 @@ int main(void) {
     fputs("{\n  \"meals\": [\n", f);
     int first = 1;
     for (const cJSON *meal = meals->child; meal; meal = meal->next) {
-        if (!first)
+        if (!first) {
             fputs(",\n", f);
+        }
         write_meal(f, meal);
         first = 0;
     }

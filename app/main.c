@@ -1,7 +1,6 @@
 #include "ui.h"
 
 int main(void) {
-
     if (!initialize_ncurses()) {
         return 1;
     }

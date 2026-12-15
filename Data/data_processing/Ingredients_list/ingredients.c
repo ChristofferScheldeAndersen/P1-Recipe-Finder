@@ -11,8 +11,8 @@ int compare_names(const void *a, const void *b) {
 
 int main(void) {
     int c;
-    size_t len = 0;         /* Number of characters stored */
-    size_t cap = 4096;      /* Current buffer capacity */
+    size_t len = 0;          /* Number of characters stored */
+    size_t cap = 4096;       /* Current buffer capacity */
     char *buf = malloc(cap); /* Allocate the input buffer */
 
     if (buf == NULL) {
@@ -36,10 +36,10 @@ int main(void) {
         }
 
         buf[len] = (char)c; /* Stores the character at the next free position */
-        len++;             /* Advances the input length */
+        len++;              /* Advances the input length */
     }
 
-    buf[len] = '\0';        /* Terminates the string with a null character */
+    buf[len] = '\0'; /* Terminates the string with a null character */
 
     if (strstr(buf, "\"strIngredient1") == NULL || strstr(buf, "\"meals\"") == NULL) {
         fprintf(stderr, "Could not find what you are looking for\n");
@@ -51,8 +51,8 @@ int main(void) {
     expected format, so clean up and exit with an error. */
     char *p = buf;
 
-    size_t count = 0;                                /* Number of stored names */
-    size_t list_cap = 256;                           /* Current list capacity */
+    size_t count = 0;                               /* Number of stored names */
+    size_t list_cap = 256;                          /* Current list capacity */
     char **list = malloc(list_cap * sizeof(char *)); /* Allocates an array of string pointers. */
 
     if (list == NULL) {
@@ -82,7 +82,7 @@ int main(void) {
             continue;
         }
 
-        char *start = p;                /* start points at the first character of the name */
+        char *start = p;               /* start points at the first character of the name */
         char *end = strchr(start, '"'); /* end points at the closing quote, just after the last character */
 
         if (end == NULL) { /* no closing quote found, so stop reading */
