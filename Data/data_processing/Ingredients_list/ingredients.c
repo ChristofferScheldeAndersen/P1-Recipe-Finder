@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-
+/*complie with: gcc -Wall -Wextra -g -fsanitize=address -o ingredients ingredients.c*/
 int compare_names(const void *a, const void *b)
 {
     const char *name_a = *(const char **)a;
@@ -45,21 +45,21 @@ int main(void)
         len++;              /* move "next empty box" one step forward */
     }
 
-    buf[len] = '\0';
+    buf[len] = '\0';        /*'\0' is a null terminator, it marks the end of the string*/
 
-    if (strstr(buf, "\"strArea\"") == NULL || strstr(buf, "\"meals\"") == NULL)
+    if (strstr(buf, "\"strIngredient1") == NULL || strstr(buf, "\"meals\"") == NULL)
     {
         fprintf(stderr, "Could not find what you are looking for\n");
         free(buf);
         return 1;
     }
     /* Sanity check: the input must contain a "meals" array and at least one
-    "strCategory" field. If either is missing, the file is not in the
+    "strIngredient1" field. If either is missing, the file is not in the
     expected format, so clean up and exit with an error. */
     char *p = buf;
 
-    size_t count = 0;                                /* how many categories are stored */
-    size_t list_cap = 256;                           /* how many categories there's room for */
+    size_t count = 0;                                /* how many names are stored */
+    size_t list_cap = 256;                           /* how many names there's room for */
     char **list = malloc(list_cap * sizeof(char *)); /*char **list is a pointer to boxes that each hold a char *, i.e. a pointer to a string.*/
 
     if (list == NULL)
@@ -68,11 +68,9 @@ int main(void)
         free(buf);
         return 1;
     }
-
-    /* find the next category key; stop when there are no more.
-       The closing quote is part of the search, so only the exact key
-       "strCategory" matches (each meal has exactly one). */
-    while ((p = strstr(p, "\"strArea\"")) != NULL)
+ 
+    /* find the next ingredient key; stop when there are no more */
+    while ((p = strstr(p, "\"strIngredient")) != NULL)
     {
         p = strchr(p, ':'); /* move p to the colon after the key */
         if (p == NULL)      /* no colon found, so there's nothing more to read */
@@ -85,7 +83,7 @@ int main(void)
         {
             p++;
         }
-        if (*p == 'n') /* value is null, so there's no category here */
+        if (*p == 'n') /* value is null, so there's no ingredient here */
         {
             continue;
         }
@@ -98,7 +96,7 @@ int main(void)
             continue;
         }
 
-        char *start = p;                /* start points at the first character of the category */
+        char *start = p;                /* start points at the first character of the name */
         char *end = strchr(start, '"'); /* end points at the closing quote, just after the last character */
 
         if (end == NULL) /* no closing quote found, so stop reading */
@@ -108,17 +106,17 @@ int main(void)
 
         p = end + 1; /* continue searching after this value */
 
-        while (start < end && isspace((unsigned char)*start)) /*Checks if there is a space written in front of the category e.g " Beef"*/
+        while (start < end && isspace((unsigned char)*start)) /*Checks if there is a space written in front of the ingredient e.g " Salt"*/
         {
             start++; /*Moves start one spot to the right if the character is a space*/
         }
-        while (start < end && isspace((unsigned char)*(end - 1))) /*Checks if there is a space written at the end of the category e.g "Beef "*/
+        while (start < end && isspace((unsigned char)*(end - 1))) /*Checks if there is a space written at the end of the ingredient e.g "Salt "*/
         {
             end--; /*Moves end one spot to the left if the character is a space*/
         }
 
-        int length = end - start; /* number of characters in the category */
-        if (length == 0)          /* the category is empty, e.g. "" */
+        int length = end - start; /* number of characters in the name */
+        if (length == 0)          /* the name is empty, e.g. "" */
         {
             continue;
         }
@@ -160,8 +158,8 @@ int main(void)
     }
 
     qsort(list, count, sizeof(char *), compare_names);
-
-    fprintf(stderr, "%zu cuisines stored\n", count);
+    
+      fprintf(stderr, "%zu names stored\n", count);
 
     size_t unique = 0;
 
@@ -173,8 +171,8 @@ int main(void)
             unique++;
         }
     }
-
-    fprintf(stderr, "%zu unique cuisines\n", unique);
+    
+        fprintf(stderr,"%zu names stored\n", unique);
 
     for (size_t i = 0; i < count; i++)
     {
