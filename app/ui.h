@@ -12,7 +12,7 @@
     #error "ncurses header not found"
 #endif
 
-// Struct som indeholder programmets tre vinduer
+// Struct which contains the programs' three windows
 typedef struct {
     WINDOW *menu;
     WINDOW *info;
