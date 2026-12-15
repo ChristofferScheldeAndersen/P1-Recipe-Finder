@@ -32,10 +32,11 @@ int main(void) {
         return 1;
     }
 
-        if (meals == NULL) {
-            cleanup_ncurses(windows);
-            return 1;
-        }
+    if (meals == NULL) {
+        cleanup_ncurses(windows);
+        return 1;
+    }
+
     run_menu(windows, meals);
 
     cJSON_Delete(root);
