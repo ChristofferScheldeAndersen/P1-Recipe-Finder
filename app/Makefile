@@ -1,4 +1,4 @@
-# Hjælpefilen i compat/ bruges kun på Mac. Andre systemer bygger som før.
+# The helper file in compat/ is only used on Mac. Other systems build as before.
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra -Wno-format-truncation
 LIBS = -lncursesw -lhpdf -lm

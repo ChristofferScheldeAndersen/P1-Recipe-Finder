@@ -13,11 +13,6 @@ A tool that helps users find recipes based on the ingredients they have availabl
 
 ## Project Structure
 
-- `data_collection/` – Scripts and tools for downloading recipe data.
-- `data_processing/` – Cleaning and transforming the collected data.
-- `data_organisation/` – Database design, data storage, and access.
 - `app/` – The C terminal application.
-
-## Getting Started
-
-Instructions for setting up, compiling, and running the application will be added as development progresses.
+- `data/data_collection/` – Scripts and tools for downloading recipe data.
+- `data/data_processing/` – Cleaning and transforming the collected data.

@@ -13,7 +13,9 @@ static void write_meal(FILE *f, const cJSON *meal) {
     fputs("    {\n", f);
     int first = 1;
     for (const cJSON *field = meal->child; field; field = field->next) {
-        if (!first) fputs(",\n", f);
+        if (!first) {
+            fputs(",\n", f);
+        }
         first = 0;
         fprintf(f, "      \"%s\": ", field->string);
         if (!strcmp(field->string, "ingredients") && cJSON_IsArray(field)) {
@@ -21,13 +23,16 @@ static void write_meal(FILE *f, const cJSON *meal) {
             int first_ingredient = 1;
             for (const cJSON *ing = field->child; ing; ing = ing->next) {
                 char *s = cJSON_PrintUnformatted(ing);
-                if (!first_ingredient) fputs(",\n", f);
+                if (!first_ingredient) {
+                    fputs(",\n", f);
+                }
                 fprintf(f, "        %s", s);
                 first_ingredient = 0;
                 free(s);
             }
             fputs("\n      ]", f);
-        } else {
+        }
+        else {
             char *s = cJSON_PrintUnformatted(field);
             fputs(s, f);
             free(s);
@@ -38,22 +43,40 @@ static void write_meal(FILE *f, const cJSON *meal) {
 
 int main(void) {
     FILE *f = fopen(INPUT, "rb");
-    if (!f) { perror(INPUT); return 1; }
-    if (fseek(f, 0, SEEK_END)) { fclose(f); return 1; }
+    if (!f) {
+        perror(INPUT);
+        return 1;
+    }
+    if (fseek(f, 0, SEEK_END)) {
+        fclose(f);
+        return 1;
+    }
     long size = ftell(f);
-    if (size < 0) { fclose(f); return 1; }
+    if (size < 0) {
+        fclose(f);
+        return 1;
+    }
     rewind(f);
 
     char *text = malloc((size_t)size + 1);
-    if (!text) { fclose(f); return 1; }
+    if (!text) {
+        fclose(f);
+        return 1;
+    }
     size_t read_size = fread(text, 1, (size_t)size, f);
     fclose(f);
-    if (read_size != (size_t)size) { free(text); return 1; }
+    if (read_size != (size_t)size) {
+        free(text);
+        return 1;
+    }
     text[size] = '\0';
 
     cJSON *root = cJSON_Parse(text);
     free(text);
-    if (!root) { fprintf(stderr, "Invalid JSON\n"); return 1; }
+    if (!root) {
+        fprintf(stderr, "Invalid JSON\n");
+        return 1;
+    }
     cJSON *meals = cJSON_GetObjectItemCaseSensitive(root, "meals");
     if (!cJSON_IsArray(meals)) {
         fprintf(stderr, "Missing meals array\n");
@@ -68,22 +91,29 @@ int main(void) {
             cJSON *amount = cJSON_GetObjectItemCaseSensitive(ing, "amount");
             cJSON *unit = cJSON_GetObjectItemCaseSensitive(ing, "unit");
             if (cJSON_IsNumber(amount) && cJSON_IsString(unit) &&
-                (!strcmp(unit->valuestring, "g") || !strcmp(unit->valuestring, "ml")))
+                (!strcmp(unit->valuestring, "g") || !strcmp(unit->valuestring, "ml"))) {
                 total += amount->valuedouble;
+            }
         }
         cJSON *category = cJSON_GetObjectItemCaseSensitive(meal, "category");
         int dessert = cJSON_IsString(category) && !strcmp(category->valuestring, "Dessert");
-        int portions = total > 0 ? (int)fmax(1, round(total / (dessert ? 100 : 300))) : 0;
+        int portions = (int)fmax(3, round(total / (dessert ? 100 : 300)));
         cJSON_DeleteItemFromObjectCaseSensitive(meal, "portions");
         cJSON_AddNumberToObject(meal, "portions", portions);
     }
 
     f = fopen(OUTPUT, "wb");
-    if (!f) { perror(OUTPUT); cJSON_Delete(root); return 1; }
+    if (!f) {
+        perror(OUTPUT);
+        cJSON_Delete(root);
+        return 1;
+    }
     fputs("{\n  \"meals\": [\n", f);
     int first = 1;
     for (const cJSON *meal = meals->child; meal; meal = meal->next) {
-        if (!first) fputs(",\n", f);
+        if (!first) {
+            fputs(",\n", f);
+        }
         write_meal(f, meal);
         first = 0;
     }

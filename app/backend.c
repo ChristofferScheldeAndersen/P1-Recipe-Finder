@@ -19,7 +19,9 @@ int string_compare_n(const char *a, const char *b, size_t n) {
     for (size_t i = 0; i < n; i++) {
         int x = tolower((unsigned char)a[i]);
         int y = tolower((unsigned char)b[i]);
-        if (x != y || x == 0) return x - y;
+        if (x != y || x == 0) {
+            return x - y;
+        }
     }
     return 0;
 }
@@ -32,15 +34,15 @@ char *string_duplicate(const char *text) {
 
 void string_add(StringList *list, const char *text) {
     /*
-    Takes as the first argument an addres of the stringlist to modify and as the second argument the string to add.
-    Updates the stringlist, adding the string if it does not already exist and makes sure to allocate the nessesary memory.
+    Takes the address of the StringList to modify and the string to add.
+    Adds the string if it does not already exist and allocates the necessary memory.
     */
 
     // Don't add string if it already exists in the list.
     for (int i = 0; i < list->count; i++) {
-        if (string_compare(list->items[i], text) == 0){
+        if (string_compare(list->items[i], text) == 0) {
             return;
-        } 
+        }
     }
 
     // Allocate memory for one additional string
@@ -54,7 +56,6 @@ void string_add(StringList *list, const char *text) {
 void string_remove(StringList *list, const char *text) {
     for (int i = 0; i < list->count; i++) {
         if (string_compare(list->items[i], text) == 0) {
-
             free(list->items[i]);
 
             for (int j = i; j < list->count - 1; j++) {
@@ -75,20 +76,20 @@ void string_remove(StringList *list, const char *text) {
 
 void string_free(StringList list) {
     /*
-    Frees any memory used by a stringlist.
+    Frees any memory used by a StringList.
     */
-    for (int i = 0; i < list.count; i++){
+    for (int i = 0; i < list.count; i++) {
         free(list.items[i]);
-    } 
+    }
     free(list.items);
 }
 
-int list_contains(StringList strings, const char *test_string){
+int list_contains(StringList strings, const char *test_string) {
     /*
-    Returns true if a stringlist contains a specific string.
+    Returns true if a StringList contains a specific string.
     */
-    for(int i = 0; i < strings.count; i++){
-        if (string_compare(test_string, strings.items[i]) == 0){
+    for (int i = 0; i < strings.count; i++) {
+        if (string_compare(test_string, strings.items[i]) == 0) {
             return 1;
         }
     }
@@ -119,7 +120,6 @@ void preferences_free(UserPreferences preferences) {
     string_free(preferences.favorite_areas);
 }
 
-
 // Functions used by ingredient selection UI
 
 int word_count(const char *text) {
@@ -130,8 +130,9 @@ int word_count(const char *text) {
     int count = 1;
 
     for (int i = 0; text[i] != '\0'; i++) {
-        if (text[i] == ' ')
+        if (text[i] == ' ') {
             count++;
+        }
     }
 
     return count;
@@ -153,10 +154,10 @@ int compare_ingredients(const void *a, const void *b) {
 
 StringList search_ingredients(const char *lookup_string) {
     /*
-    Takes as input our ingredients.txt file and a the users lookupstring. 
-    We initiate a stringlist called "matches". 
-    We then loop through the file line by line adding any line where a word starts with the lookupstring to "matches".
-    Finally we sort the found matches so the fewer number of words are placed first and returns the stringlist.
+    Takes the user's search string and opens ingredients.txt.
+    Initializes a StringList called "matches".
+    Reads the file line by line, adding names with a word that starts with the search string.
+    Sorts matches by increasing word count and returns the list.
     */
 
     StringList matches = {0};
@@ -183,7 +184,6 @@ StringList search_ingredients(const char *lookup_string) {
 }
 
 // Cjson functions
-
 
 cJSON *load_recipes(const char *filename) {
     FILE *file = fopen(filename, "rb");
@@ -215,7 +215,6 @@ cJSON *load_recipes(const char *filename) {
     return root;
 }
 
-
 int compare_options(const void *a, const void *b) {
     return string_compare(*(const char **)a, *(const char **)b);
 }
@@ -234,23 +233,17 @@ StringList recipe_options(cJSON *meals, const char *field) {
 }
 
 /*
-Takes as input a cJSON recipes object and user preferences for allowed categories and allergies.
-Returns a cJSON recipes object with all recipes that does not violate these limitations.
-*/
-/*
 Checks whether a recipe complies with the user's allowed
 categories and allergies.
 
 Used to exclude unsuitable recipes before calculating their score.
 Returns 1 if the recipe is allowed and 0 otherwise.
 */
-int recipe_is_allowed(cJSON *recipe, UserPreferences preferences){
-
-    if (preferences.allowed_categories.count > 0){
+int recipe_is_allowed(cJSON *recipe, UserPreferences preferences) {
+    if (preferences.allowed_categories.count > 0) {
         cJSON *category = cJSON_GetObjectItem(recipe, "category");
 
-        if (!cJSON_IsString(category) ||
-            !list_contains(preferences.allowed_categories, category->valuestring)){
+        if (!cJSON_IsString(category) || !list_contains(preferences.allowed_categories, category->valuestring)) {
             return 0;
         }
     }
@@ -258,10 +251,10 @@ int recipe_is_allowed(cJSON *recipe, UserPreferences preferences){
     cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
     cJSON *ingredient;
 
-    cJSON_ArrayForEach(ingredient, ingredients){
+    cJSON_ArrayForEach(ingredient, ingredients) {
         char *name = cJSON_GetObjectItem(ingredient, "name")->valuestring;
 
-        if (list_contains(preferences.allergies, name)){
+        if (list_contains(preferences.allergies, name)) {
             return 0;
         }
     }
@@ -276,15 +269,15 @@ user has selected and that are present in the recipe.
 Used to calculate the recipe score and display matching
 ingredients to the user.
 */
-static StringList find_matching_ingredients(cJSON *recipe, StringList chosen){
+static StringList find_matching_ingredients(cJSON *recipe, StringList chosen) {
     StringList matches = {0};
     cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
     cJSON *ingredient;
 
-    cJSON_ArrayForEach(ingredient, ingredients){
+    cJSON_ArrayForEach(ingredient, ingredients) {
         cJSON *name = cJSON_GetObjectItem(ingredient, "name");
 
-        if (cJSON_IsString(name) && list_contains(chosen, name->valuestring)){
+        if (cJSON_IsString(name) && list_contains(chosen, name->valuestring)) {
             string_add(&matches, name->valuestring);
         }
     }
@@ -298,17 +291,17 @@ and the user's favorite categories and areas.
 
 Used to rank recipes according to the user's preferences.
 */
-static float calculate_recipe_score(cJSON *recipe, StringList matches, UserPreferences preferences){
+static float calculate_recipe_score(cJSON *recipe, StringList matches, UserPreferences preferences) {
     float score = matches.count;
 
     cJSON *category = cJSON_GetObjectItem(recipe, "category");
     cJSON *area = cJSON_GetObjectItem(recipe, "area");
 
-    if (cJSON_IsString(category) && list_contains(preferences.favorite_categories, category->valuestring)){
+    if (cJSON_IsString(category) && list_contains(preferences.favorite_categories, category->valuestring)) {
         score += 0.1;
     }
 
-    if (cJSON_IsString(area) && list_contains(preferences.favorite_areas, area->valuestring)){
+    if (cJSON_IsString(area) && list_contains(preferences.favorite_areas, area->valuestring)) {
         score += 0.1;
     }
 
@@ -319,11 +312,11 @@ static float calculate_recipe_score(cJSON *recipe, StringList matches, UserPrefe
 Updates the array outside the function with the top recipes. Each result stores:
 - recipe: the recipe-object
 - score: the total score of the recipe
-- matching: a stringlist containing all matching ingredients
+- matching: a StringList containing all matching ingredients
+- total_ingredients: the total number of ingredients in the recipe
 */
 void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences preferences, int number, RecipeResult best[]) {
-
-    // Initiate our top recipies
+    // Initialize the top recipe results
     for (int i = 0; i < number; i++) {
         best[i].recipe = NULL;
         best[i].score = -1;
@@ -333,8 +326,7 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
     // Loop through each recipe of our json file
     cJSON *recipe;
     cJSON_ArrayForEach(recipe, meals) {
-
-        if (!recipe_is_allowed(recipe, preferences)){
+        if (!recipe_is_allowed(recipe, preferences)) {
             continue;
         }
 
@@ -359,7 +351,7 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
         for (int j = number - 1; j > i; j--) {
             best[j] = best[j - 1];
         }
-        
+
         cJSON *ingredients = cJSON_GetObjectItem(recipe, "ingredients");
         int total_ingredients = cJSON_GetArraySize(ingredients);
 
@@ -367,28 +359,25 @@ void choose_best_recipes(cJSON *meals, StringList chosen, UserPreferences prefer
     }
 }
 
-
-void add_preselected(StringList *updated_list, char *lookup_string, StringList lookup_list){
-    for (int i = 0; i < lookup_list.count; i++){
-        int suggest_ingredient = (
-            word_count(lookup_list.items[i]) == word_count(lookup_string) && 
-            string_compare_n(lookup_list.items[i], lookup_string, strlen(lookup_string)) == 0
-        );
-        if (suggest_ingredient){
+void add_preselected(StringList *updated_list, char *lookup_string, StringList lookup_list) {
+    for (int i = 0; i < lookup_list.count; i++) {
+        int suggest_ingredient = (word_count(lookup_list.items[i]) == word_count(lookup_string) &&
+            string_compare_n(lookup_list.items[i], lookup_string, strlen(lookup_string)) == 0);
+        if (suggest_ingredient) {
             string_add(updated_list, lookup_list.items[i]);
         }
     }
 }
 
-void build_matches_string(RecipeResult *best, int i, char *matches_string){
+void build_matches_string(RecipeResult *best, int i, char *matches_string) {
     int index = 0;
-    for (int j = 0; j < best[i].matching.count; j++){
+    for (int j = 0; j < best[i].matching.count; j++) {
         char *matching_ingredient = best[i].matching.items[j];
-        for (size_t k = 0; k < strlen(matching_ingredient); k++){
+        for (size_t k = 0; k < strlen(matching_ingredient); k++) {
             matches_string[index] = matching_ingredient[k];
             index++;
         }
-        if (j < best[i].matching.count - 1){
+        if (j < best[i].matching.count - 1) {
             matches_string[index] = ',';
             index++;
             matches_string[index] = ' ';
@@ -397,8 +386,6 @@ void build_matches_string(RecipeResult *best, int i, char *matches_string){
     }
     matches_string[index] = '\0';
 }
-
-
 
 // User profile functions
 
@@ -422,14 +409,18 @@ int read_user(char *line, User *u) {
     fields[n++] = p;
     while (*p != '\0' && *p != '\n') {
         if (*p == '|') {
-            if (n == 5) return 0;
+            if (n == 5) {
+                return 0;
+            }
             *p = '\0';
             fields[n++] = p + 1;
         }
         p++;
     }
     *p = '\0';
-    if (n != 5 || fields[0][0] == '\0') return 0;
+    if (n != 5 || fields[0][0] == '\0') {
+        return 0;
+    }
 
     copy_text(u->name, fields[0], sizeof(u->name));
     read_list(fields[1], &u->preferences.allergies);
@@ -441,7 +432,9 @@ int read_user(char *line, User *u) {
 
 void save_list(FILE *file, StringList list) {
     for (int i = 0; i < list.count; i++) {
-        if (i > 0) fprintf(file, ";");
+        if (i > 0) {
+            fprintf(file, ";");
+        }
         fprintf(file, "%s", list.items[i]);
     }
 }
@@ -460,13 +453,19 @@ void save_user(FILE *file, const User *u) {
 
 int read_users(const char *filename, User users[], int max) {
     FILE *file = fopen(filename, "r");
-    if (file == NULL) return 0;
+    if (file == NULL) {
+        return 0;
+    }
     char line[2000];
     int count = 0;
     while (count < max && fgets(line, sizeof(line), file) != NULL) {
         line[strcspn(line, "\r\n")] = '\0';
-        if (line[0] == '#' || line[0] == '\0') continue;
-        if (read_user(line, &users[count])) count++;
+        if (line[0] == '#' || line[0] == '\0') {
+            continue;
+        }
+        if (read_user(line, &users[count])) {
+            count++;
+        }
     }
     fclose(file);
     return count;
@@ -483,7 +482,6 @@ void save_all_users(const char *filename, User users[], int count) {
     }
     fclose(file);
 }
-
 
 // Recipe selection functions
 
@@ -503,10 +501,10 @@ void scale_recipe(cJSON *recipe, int your_portions) {
     cJSON_SetNumberValue(portions, your_portions);
 }
 
-void round_amounts(double original, char *nr_string){
-    if (original >= 100){
+void round_amounts(double original, char *nr_string) {
+    if (original >= 100) {
         int divisions = 0;
-        while (original > 100){
+        while (original > 100) {
             original /= 10;
             divisions++;
         }
@@ -514,10 +512,10 @@ void round_amounts(double original, char *nr_string){
         original *= pow(10, divisions);
         sprintf(nr_string, "%.0f", original);
     }
-    else if (original >= 10 || original == (int)original){
+    else if (original >= 10 || original == (int)original) {
         sprintf(nr_string, "%.0f", original);
     }
-    else{
+    else {
         sprintf(nr_string, "%.1f", original);
     }
 }
