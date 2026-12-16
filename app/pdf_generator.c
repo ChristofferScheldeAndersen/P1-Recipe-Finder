@@ -1,4 +1,5 @@
 #include "pdf_generator.h"
+#include "backend.h"
 
 #include <hpdf.h>
 #include <stdio.h>
@@ -180,7 +181,7 @@ int export_recipe_pdf(const cJSON *recipe) {
             continue;
         }
         if (cJSON_IsNumber(amount)) {
-            snprintf(amount_text, sizeof(amount_text), "%.3g", amount->valuedouble);
+            round_amounts(amount->valuedouble, amount_text);
         }
 
         if (amount_text[0] != '\0' && cJSON_IsString(unit)) {
