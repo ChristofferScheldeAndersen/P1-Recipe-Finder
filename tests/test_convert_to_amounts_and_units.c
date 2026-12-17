@@ -1,7 +1,7 @@
-/* Build: gcc test_convert_to_amounts_and_units.c -o test_convert_to_amounts_and_units -lm
-   Requires convert_to_amounts_and_units.c, cJSON.c and cJSON.h. */
+/* Build from the tests folder: gcc test_convert_to_amounts_and_units.c -o test_convert_to_amounts_and_units -lm
+   Uses convert_to_amounts_and_units.c, cJSON.c and cJSON.h in Data/data_processing. */
 #define main recipe_main
-#include "convert_to_amounts_and_units.c"
+#include "../Data/data_processing/convert_to_amounts_and_units.c"
 #undef main
 
 int main(void) {
