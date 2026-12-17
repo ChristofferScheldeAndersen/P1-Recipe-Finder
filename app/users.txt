@@ -1,4 +1,0 @@
-Christoffer|cashew nuts;pecan nuts;pine nuts||Beef;Chicken;Pasta|
-Mervan|cashew nuts;pecan nuts;pine nuts||Beef;Chicken;Pasta|
-Zaynab|cashew nuts;pecan nuts;pine nuts||Beef;Chicken;Pasta|
-Mikail||Beef;Breakfast;Chicken;Dessert;Goat;Lamb;Miscellaneous;Pasta;Seafood;Side;Starter|Beef;Chicken;Dessert;Pasta;Side|
