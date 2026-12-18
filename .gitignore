@@ -53,3 +53,7 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# Compiled test programs
+tests/test_backend
+tests/test_convert_to_amounts_and_units
